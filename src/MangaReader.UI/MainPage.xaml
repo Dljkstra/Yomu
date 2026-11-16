@@ -83,20 +83,21 @@
                         </StackPanel>
                     </Button>
 
-                    <!-- Indicador de Estado Offline centrado y alineado -->
-                    <Border Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1"
-                            CornerRadius="14" Height="32" Padding="10,0" VerticalAlignment="Center">
+                    <!-- Indicador de Estado Offline unificado como botón pill centrado -->
+                    <Button Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                            CornerRadius="14" Height="32" Padding="10,0" VerticalAlignment="Center"
+                            ToolTipService.ToolTip="Modo SQLite WAL 100% sin conexión: Toda tu biblioteca y lecturas permanecen en tu equipo local">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE774;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
-                            <TextBlock x:Name="TopBarOfflineBadgeText" Text="100% Offline" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TopBarOfflineBadgeText" Text="100% Offline" FontSize="11" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
-                    </Border>
+                    </Button>
 
                     <Button Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
                             CornerRadius="14" Height="32" Padding="10,0" VerticalAlignment="Center" Click="OnThemeButtonClick" ToolTipService.ToolTip="Cambiar tema visual (Auto/Claro/Oscuro)">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE708;" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="ThemeButtonLabel" Text="Tema" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE708;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ThemeButtonLabel" Text="Tema" FontSize="11" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
