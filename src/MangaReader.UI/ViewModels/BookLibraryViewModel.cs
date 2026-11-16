@@ -44,7 +44,20 @@ public partial class BookLibraryViewModel : ObservableObject
     [ObservableProperty]
     private string _emptySearchMessage = string.Empty;
 
+    [ObservableProperty]
+    private bool _showFeaturedBanner = false;
+
+    [ObservableProperty]
+    private bool _showContinueReading = false;
+
+    [ObservableProperty]
+    private Book? _featuredBook;
+
+    [ObservableProperty]
+    private string _totalTitlesText = "0 Títulos";
+
     public ObservableCollection<Book> Books { get; } = new();
+    public ObservableCollection<Book> ContinueReadingBooks { get; } = new();
     public ObservableCollection<Category> Categories { get; } = new();
 
     public event Action<Book>? OnOpenBookRequested;
@@ -132,6 +145,8 @@ public partial class BookLibraryViewModel : ObservableObject
             }
 
             Books.Clear();
+            ContinueReadingBooks.Clear();
+
             foreach (var book in list)
             {
                 if (string.IsNullOrEmpty(book.CoverPath) || !File.Exists(book.CoverPath)
@@ -146,15 +161,35 @@ public partial class BookLibraryViewModel : ObservableObject
             var snapshot = list.ToList();
             _ = Task.Run(() => AppServices.OnlineCoverSearch.EnqueueMissingCoversAsync(snapshot));
 
+            // Seleccionar libro destacado (último leído con progreso o el más reciente)
+            FeaturedBook = Books.OrderByDescending(b => b.LastRead).FirstOrDefault(b => b.ReadingPosition > 0)
+                           ?? Books.OrderByDescending(b => b.LastRead).FirstOrDefault()
+                           ?? Books.FirstOrDefault();
+
+            // Continuar leyendo (títulos con progreso reciente)
+            var activeReading = Books.Where(b => b.ReadingPosition > 0 && !b.IsCompleted)
+                                     .OrderByDescending(b => b.LastRead)
+                                     .Take(3)
+                                     .ToList();
+            foreach (var b in activeReading)
+            {
+                ContinueReadingBooks.Add(b);
+            }
+
             IsSearching = !string.IsNullOrWhiteSpace(SearchText);
             bool hasFilter = IsSearching || SelectedCategory != null || (SelectedFilter != "Todos" && !string.IsNullOrEmpty(SelectedFilter));
+
+            ShowFeaturedBanner = FeaturedBook != null && !hasFilter;
+            ShowContinueReading = ContinueReadingBooks.Count > 0 && !hasFilter;
+
+            bool isEs = AppServices.Loc.IsSpanish;
+            TotalTitlesText = isEs ? $"{Books.Count} Títulos" : $"{Books.Count} Titles";
 
             HasBooks = Books.Count > 0;
             HasNoBooks = Books.Count == 0;
             IsEmptyLibrary = Books.Count == 0 && !hasFilter;
             IsEmptySearch = Books.Count == 0 && hasFilter;
 
-            bool isEs = AppServices.Loc.IsSpanish;
             if (IsSearching)
             {
                 EmptySearchMessage = isEs
@@ -294,5 +329,13 @@ public partial class BookLibraryViewModel : ObservableObject
         book.CoverPath = await _coverService.GetOrCreateCoverAsync(book);
         await _bookRepository.AddAsync(book);
         await LoadBooksAsync();
+    }
+
+    public void ResumeFeaturedBook()
+    {
+        if (FeaturedBook != null)
+        {
+            OnOpenBookRequested?.Invoke(FeaturedBook);
+        }
     }
 }

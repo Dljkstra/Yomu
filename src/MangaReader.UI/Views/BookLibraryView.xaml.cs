@@ -48,15 +48,60 @@ public sealed partial class BookLibraryView : UserControl
         if (BookFilterTerminados != null) BookFilterTerminados.Content = loc["Filter_Completed"];
         if (BookFilterOcultos != null) BookFilterOcultos.Content = loc["Filter_Hidden"];
 
-        if (BookLibraryTitleText != null) BookLibraryTitleText.Text = loc["Nav_Books"];
-        if (BookSearchBox != null) BookSearchBox.PlaceholderText = loc.IsSpanish ? "Buscar por título, autor, género..." : "Search by title, author, genre...";
+        if (CollectionHeaderText != null) CollectionHeaderText.Text = loc.IsSpanish ? "Mi Colección" : "My Collection";
         if (ImportBookBtnText != null) ImportBookBtnText.Text = loc.IsSpanish ? "Importar libro EPUB" : "Import EPUB book";
+        if (ImportFolderBtnText != null) ImportFolderBtnText.Text = loc.IsSpanish ? "Importar carpeta" : "Import folder";
         if (EmptyImportBookBtnText != null) EmptyImportBookBtnText.Text = loc.IsSpanish ? "Importar libro EPUB" : "Import EPUB book";
         if (NewCategoryBtnText != null) NewCategoryBtnText.Text = loc["MangaLib_NewCategory"];
+        if (FeaturedResumeText != null) FeaturedResumeText.Text = loc["Home_ResumeReading"];
+        if (FeaturedSessionBadge != null) FeaturedSessionBadge.Text = loc.IsSpanish ? "ÚLTIMA SESIÓN" : "LAST SESSION";
         if (EmptyLibraryTitleText != null) EmptyLibraryTitleText.Text = loc.IsSpanish ? "Tu biblioteca de libros está vacía" : "Your book library is empty";
-        if (EmptyLibraryDescText != null) EmptyLibraryDescText.Text = loc.IsSpanish ? "Importa libros en formato EPUB o configura tus carpetas supervisadas para escanearlos automáticamente." : "Import EPUB books or configure watched folders to scan them automatically.";
+        if (EmptyLibraryDescText != null) EmptyLibraryDescText.Text = loc.IsSpanish ? "Configura carpetas supervisadas para que la aplicación indexe tus libros automáticamente o importa archivos EPUB y PDF directamente." : "Configure watched folders to automatically index your books or import EPUB and PDF files directly.";
         if (ConfigureFoldersBtnText != null) ConfigureFoldersBtnText.Text = loc.IsSpanish ? "Configurar carpetas" : "Configure folders";
         Bindings.Update();
+    }
+
+    private void OnResumeFeaturedClicked(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ResumeFeaturedBook();
+    }
+
+    private void OnToggleFavoriteFeaturedClicked(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.FeaturedBook != null)
+        {
+            _ = ViewModel.ToggleFavoriteAsync(ViewModel.FeaturedBook);
+        }
+    }
+
+    private void OnResumeBookClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is Book book)
+        {
+            ViewModel.OpenBook(book);
+        }
+    }
+
+    private void OnClearSearchAndFilterClicked(object sender, RoutedEventArgs e)
+    {
+        UpdateFilterButtonsVisual("Todos");
+        _ = ViewModel.ClearSearchAndFilterAsync();
+    }
+
+    private async void OnImportFolderClicked(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = MainWindow.Instance.WindowHandle;
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            await ViewModel.ImportFileAsync(folder.Path);
+        }
     }
 
     private void OnBookItemClicked(object sender, ItemClickEventArgs e)

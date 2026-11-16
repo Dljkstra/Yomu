@@ -8,216 +8,365 @@
     xmlns:models="using:MangaReader.Domain.Models"
     mc:Ignorable="d">
 
-    <Grid Padding="24,16,24,24" RowSpacing="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="28" Padding="24,16,24,32" Background="{ThemeResource AppBackgroundBrush}">
 
-        <!-- Barra superior -->
-        <Grid Grid.Row="0" ColumnSpacing="16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+            <!-- ==================== HERO BANNER: ÚLTIMA SESIÓN ==================== -->
+            <Border Visibility="{x:Bind ViewModel.ShowFeaturedBanner, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                    CornerRadius="14" Padding="28,24" Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Vertical" Spacing="4">
-                <TextBlock x:Name="BookLibraryTitleText" Text="Biblioteca de Libros" FontSize="26" FontWeight="SemiBold" />
-                <TextBlock Text="{x:Bind ViewModel.Books.Count, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
-            </StackPanel>
-
-            <TextBox x:Name="BookSearchBox" Grid.Column="1" Width="260"
-                     PlaceholderText="Buscar por título, autor, género..."
-                     Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                     VerticalAlignment="Center" />
-
-            <Button Grid.Column="2" Click="OnImportBookClicked" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE8B5;" FontSize="14" />
-                    <TextBlock x:Name="ImportBookBtnText" Text="Importar libro EPUB" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <!-- Filtros y Categorías de Libros -->
-        <Grid Grid.Row="1" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button x:Name="BookFilterTodos" Content="Todos" Background="#0078d4" Foreground="White" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Todos" />
-                <Button x:Name="BookFilterEnCurso" Content="En curso" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="En curso" />
-                <Button x:Name="BookFilterFavoritos" Content="Favoritos" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Favoritos" />
-                <Button x:Name="BookFilterTerminados" Content="Terminados" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Terminados" />
-                <Button x:Name="BookFilterOcultos" Content="Ocultos" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Ocultos" />
-            </StackPanel>
-
-            <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled">
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Categories, Mode=OneWay}" VerticalAlignment="Center">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="models:Category">
-                            <Button Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                    BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" VerticalAlignment="Center"
-                                    Click="OnCategoryClicked" Tag="{x:Bind}">
-                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Center"
-                                            Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
-                                        <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}"
-                                               Stretch="UniformToFill" />
-                                    </Border>
-                                    <FontIcon Glyph="&#xE8EC;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center"
-                                              Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}" />
-                                    <TextBlock Text="{x:Bind Name, Mode=OneWay}" FontSize="13" VerticalAlignment="Center" />
+                    <!-- Lado izquierdo: Metadatos, Título, Progreso y Acciones -->
+                    <StackPanel Grid.Column="0" Spacing="14">
+                        <!-- Badges Superiores -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Background="#0078d4" CornerRadius="12" Padding="10,4">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <Ellipse Width="6" Height="6" Fill="White" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="FeaturedSessionBadge" Text="ÚLTIMA SESIÓN" FontSize="11" FontWeight="Bold" Foreground="White" />
                                 </StackPanel>
-                                <Button.ContextFlyout>
-                                    <MenuFlyout>
-                                        <MenuFlyoutItem Text="Cambiar imagen / portada..." Click="OnChangeCategoryCoverClicked" Tag="{x:Bind}" />
-                                        <MenuFlyoutItem Text="Quitar imagen" Click="OnRemoveCategoryCoverClicked" Tag="{x:Bind}" />
-                                        <MenuFlyoutItem Text="Renombrar categoría..." Click="OnRenameCategoryClicked" Tag="{x:Bind}" />
-                                        <MenuFlyoutSeparator />
-                                        <MenuFlyoutItem Text="Eliminar categoría" Click="OnDeleteCategoryClicked" Tag="{x:Bind}" />
-                                    </MenuFlyout>
-                                </Button.ContextFlyout>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-
-            <Button Grid.Column="2" Click="OnAddCategoryClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                    <FontIcon Glyph="&#xE710;" FontSize="12" VerticalAlignment="Center" />
-                    <TextBlock x:Name="NewCategoryBtnText" Text="Nueva categoría" FontSize="13" VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <!-- Grid de libros / Estado vacío -->
-        <Grid Grid.Row="2">
-            <!-- Estado 1: Biblioteca vacía -->
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16"
-                        Visibility="{x:Bind ViewModel.IsEmptyLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                <Border Width="72" Height="72" CornerRadius="36" Background="{ThemeResource LayerFillColorDefaultBrush}" HorizontalAlignment="Center">
-                    <FontIcon Glyph="&#xE82D;" FontSize="32" Foreground="#0078d4" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <TextBlock x:Name="EmptyLibraryTitleText" Text="Tu biblioteca de libros está vacía" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <TextBlock x:Name="EmptyLibraryDescText" Text="Importa libros en formato EPUB o configura tus carpetas supervisadas para escanearlos automáticamente."
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="440" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12">
-                    <Button Click="OnGoToSettingsClicked" Background="#0078d4" Foreground="White">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8B7;" FontSize="13" />
-                            <TextBlock x:Name="ConfigureFoldersBtnText" Text="Configurar carpetas" />
+                            </Border>
+                            <Border Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="10,4">
+                                <TextBlock Text="{x:Bind ViewModel.FeaturedBook.Format, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                            </Border>
                         </StackPanel>
-                    </Button>
-                    <Button Click="OnImportBookClicked">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8B5;" FontSize="13" />
-                            <TextBlock x:Name="EmptyImportBookBtnText" Text="Importar libro EPUB" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </StackPanel>
 
-            <!-- Estado 2: Búsqueda o filtro sin resultados -->
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14"
-                        Visibility="{x:Bind ViewModel.IsEmptySearch, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                <Border Width="64" Height="64" CornerRadius="32" Background="{ThemeResource LayerFillColorDefaultBrush}" HorizontalAlignment="Center">
-                    <FontIcon Glyph="&#xE721;" FontSize="28" Foreground="#0078d4" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <TextBlock Text="No se encontraron libros" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                <TextBlock Text="{x:Bind ViewModel.EmptySearchMessage, Mode=OneWay}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" />
-                <Button HorizontalAlignment="Center" Click="OnClearSearchClicked" Background="#0078d4" Foreground="White">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE711;" FontSize="12" />
-                        <TextBlock Text="Limpiar búsqueda y filtros" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+                        <!-- Autor / Editorial -->
+                        <TextBlock Text="{x:Bind ViewModel.FeaturedBook.Author, Mode=OneWay}" FontSize="12" FontWeight="Bold"
+                                   Foreground="#0078d4" CharacterSpacing="80" Margin="0,4,0,0" />
 
-            <!-- Grid de portadas -->
-            <GridView ItemsSource="{x:Bind ViewModel.Books, Mode=OneWay}"
-                      IsItemClickEnabled="True"
-                      ItemClick="OnBookItemClicked"
-                      SelectionMode="None">
-                <GridView.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="-1" ItemWidth="180" ItemHeight="310" />
-                    </ItemsPanelTemplate>
-                </GridView.ItemsPanel>
-                <GridView.ItemTemplate>
-                    <DataTemplate x:DataType="models:Book">
-                        <Grid CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                              Margin="4" RowSpacing="6" ContextRequested="OnCardContextRequested">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="220" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
+                        <!-- Título Principal -->
+                        <TextBlock Text="{x:Bind ViewModel.FeaturedBook.Title, Mode=OneWay}"
+                                   FontSize="28" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="2" />
 
-                            <Grid Grid.Row="0" CornerRadius="8,8,0,0">
-                                <Border Background="{x:Bind Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}"
-                                        Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}">
-                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12">
-                                        <FontIcon Glyph="&#xE8F1;" FontSize="28" Foreground="#59FFFFFF" HorizontalAlignment="Center" />
-                                        <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="#A8FFFFFF"
-                                                   TextWrapping="Wrap" TextAlignment="Center" MaxLines="3" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
-                                    </StackPanel>
-                                </Border>
-                                <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}" Stretch="UniformToFill" />
+                        <!-- Sinopsis / Descripción -->
+                        <TextBlock Text="{x:Bind ViewModel.FeaturedBook.Description, Mode=OneWay}"
+                                   FontSize="13" Foreground="{ThemeResource AppTextSecondaryBrush}" TextWrapping="Wrap" MaxLines="2" LineHeight="20" />
 
-                                <Border Background="#A6000000" CornerRadius="4" Padding="6,2"
-                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
-                                    <TextBlock Text="EPUB" FontSize="10" FontWeight="Bold" Foreground="White" />
-                                </Border>
-
-                                <Button Background="#80000000" Padding="6" CornerRadius="20"
-                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
-                                        Click="OnToggleFavoriteBookClicked" Tag="{x:Bind}">
-                                    <FontIcon Glyph="{x:Bind IsFavorite, Mode=OneWay, Converter={StaticResource BoolToHeartConverter}}"
-                                              FontSize="12" Foreground="#ff4d4d" />
-                                </Button>
-
-                                <ProgressBar Value="{x:Bind ReadingPosition, Mode=OneWay}" Maximum="100"
-                                             VerticalAlignment="Bottom" Height="3" />
+                        <!-- Barra de Progreso -->
+                        <StackPanel Spacing="6" Margin="0,4,0,0">
+                            <Grid>
+                                <TextBlock Text="{x:Bind ViewModel.FeaturedBook.FormattedProgress, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" Foreground="#0078d4" />
+                                <TextBlock Text="{x:Bind ViewModel.FeaturedBook.PageProgressText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" HorizontalAlignment="Right" />
                             </Grid>
+                            <ProgressBar Value="{x:Bind ViewModel.FeaturedBook.ReadingPosition, Mode=OneWay}" Maximum="100" Height="5" CornerRadius="3" Foreground="#0078d4" Background="{ThemeResource AppSubtleBackgroundBrush}" />
+                        </StackPanel>
 
-                            <StackPanel Grid.Row="1" Padding="8,2,8,8" Spacing="2">
-                                <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                                <TextBlock Text="{x:Bind Author}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                                <TextBlock Text="{x:Bind FormattedProgress, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" FontSize="10" />
+                        <!-- Botones de Acción -->
+                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                            <Button Click="OnResumeFeaturedClicked" Background="#0078d4" Foreground="White"
+                                    Padding="20,10" CornerRadius="6" FontWeight="SemiBold">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE768;" FontSize="14" />
+                                    <TextBlock x:Name="FeaturedResumeText" Text="REANUDAR LECTURA" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Click="OnToggleFavoriteFeaturedClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" Padding="14,10" CornerRadius="6">
+                                <FontIcon Glyph="{x:Bind ViewModel.FeaturedBook.IsFavorite, Mode=OneWay, Converter={StaticResource BoolToHeartConverter}}" FontSize="13" Foreground="#ff4d4d" />
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Lado derecho: Portada del libro -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Border Width="120" Height="180" CornerRadius="8" Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="2">
+                            <Grid>
+                                <Border Background="{x:Bind ViewModel.FeaturedBook.Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}"
+                                        Visibility="{x:Bind ViewModel.FeaturedBook.CoverPath, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}">
+                                    <TextBlock Text="{x:Bind ViewModel.FeaturedBook.Title, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="#A8FFFFFF"
+                                               TextWrapping="Wrap" TextAlignment="Center" MaxLines="4" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8" />
+                                </Border>
+                                <Image Source="{x:Bind ViewModel.FeaturedBook.CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}" Stretch="UniformToFill" />
+                                <Border Background="#B3000000" CornerRadius="4" Padding="5,2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                                    <TextBlock Text="{x:Bind ViewModel.FeaturedBook.Format, Mode=OneWay}" FontSize="9" FontWeight="Bold" Foreground="White" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ==================== CONTINUAR LEYENDO (DINÁMICO) ==================== -->
+            <StackPanel Visibility="{x:Bind ViewModel.ShowContinueReading, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        Spacing="14">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="4" Height="18" Background="#0078d4" CornerRadius="2" />
+                        <TextBlock Text="Continuar Leyendo" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <Border Background="{ThemeResource AppSubtleBackgroundBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind ViewModel.ContinueReadingBooks.Count, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="#0078d4" />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Tarjetas Horizontales de Continuar Leyendo -->
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled">
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.ContinueReadingBooks, Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="16" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:Book">
+                                <Border Width="280" CornerRadius="10" Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" Padding="14">
+                                    <Grid RowSpacing="10">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="120" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" CornerRadius="8">
+                                            <Border Background="{x:Bind Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}"
+                                                    Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}">
+                                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="#A8FFFFFF"
+                                                           TextWrapping="Wrap" TextAlignment="Center" MaxLines="3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8" />
+                                            </Border>
+                                            <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}" Stretch="UniformToFill" />
+                                            <Border Background="#B3000000" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                                                <TextBlock Text="{x:Bind Format, Mode=OneWay}" FontSize="9" FontWeight="Bold" Foreground="White" />
+                                            </Border>
+                                            <Button Background="#0078d4" Width="36" Height="36" CornerRadius="18" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8"
+                                                    Click="OnResumeBookClicked" Tag="{x:Bind}">
+                                                <FontIcon Glyph="&#xE768;" FontSize="12" Foreground="White" />
+                                            </Button>
+                                        </Grid>
+
+                                        <StackPanel Grid.Row="1" Spacing="3">
+                                            <TextBlock Text="{x:Bind Title}" FontWeight="Bold" FontSize="13" Foreground="{ThemeResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                            <TextBlock Text="{x:Bind Author}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Row="2" Spacing="4">
+                                            <Grid>
+                                                <TextBlock Text="Progreso" FontSize="10" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                                <TextBlock Text="{x:Bind FormattedProgress, Mode=OneWay}" FontSize="10" FontWeight="Bold" Foreground="#0078d4" HorizontalAlignment="Right" />
+                                            </Grid>
+                                            <ProgressBar Value="{x:Bind ReadingPosition, Mode=OneWay}" Maximum="100" Height="4" CornerRadius="2" Foreground="#0078d4" Background="{ThemeResource AppSubtleBackgroundBrush}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+
+            <!-- ==================== ESTADO 1: BIBLIOTECA VACÍA ==================== -->
+            <Border Visibility="{x:Bind ViewModel.IsEmptyLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                    Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="36,44" Margin="0,8">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18" MaxWidth="520">
+                    <Border Width="72" Height="72" CornerRadius="36" Background="{ThemeResource AppSubtleBackgroundBrush}" HorizontalAlignment="Center">
+                        <FontIcon Glyph="&#xE82D;" FontSize="32" Foreground="#0078d4" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock x:Name="EmptyLibraryTitleText" Text="Tu biblioteca de libros está vacía" FontSize="20" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="EmptyLibraryDescText" Text="Configura carpetas supervisadas para que la aplicación indexe tus libros automáticamente o importa archivos EPUB y PDF directamente."
+                               FontSize="13" Foreground="{ThemeResource AppTextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="20" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12" Margin="0,6,0,0">
+                        <Button Click="OnGoToSettingsClicked" Background="#0078d4" Foreground="White" Padding="16,9" CornerRadius="8" FontWeight="SemiBold">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="13" />
+                                <TextBlock x:Name="ConfigureFoldersBtnText" Text="Configurar carpetas" />
                             </StackPanel>
+                        </Button>
+                        <Button Click="OnImportBookClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" Foreground="{ThemeResource AppTextPrimaryBrush}" Padding="14,9" CornerRadius="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B5;" FontSize="13" />
+                                <TextBlock x:Name="EmptyImportBookBtnText" Text="Importar libro EPUB" />
+                            </StackPanel>
+                        </Button>
+                        <Button Click="OnImportFolderClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" Foreground="{ThemeResource AppTextPrimaryBrush}" Padding="14,9" CornerRadius="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xED25;" FontSize="13" />
+                                <TextBlock Text="Importar carpeta" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
-                            <Grid.ContextFlyout>
-                                <MenuFlyout Opening="OnBookContextFlyoutOpening">
-                                    <MenuFlyoutItem Text="Leer libro" Click="OnContextOpenClicked" Tag="{x:Bind}" />
-                                    <MenuFlyoutItem Text="Buscar portada en línea" Click="OnContextSearchCoverClicked" Tag="{x:Bind}" />
-                                    <MenuFlyoutItem Text="Alternar favorito" Click="OnContextFavoriteClicked" Tag="{x:Bind}" />
-                                    <MenuFlyoutSubItem Tag="CategorySubMenu" Text="Asignar categoría" />
-                                    <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="Mover a Biblioteca de Manga" Click="OnContextMoveToMangaClicked" Tag="{x:Bind}">
-                                        <MenuFlyoutItem.Icon>
-                                            <FontIcon Glyph="&#xE768;" />
-                                        </MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem Text="Ocultar de la biblioteca" Click="OnContextHideClicked" Tag="{x:Bind}" />
-                                </MenuFlyout>
-                            </Grid.ContextFlyout>
-                        </Grid>
-                    </DataTemplate>
-                </GridView.ItemTemplate>
-            </GridView>
-        </Grid>
-    </Grid>
+            <!-- ==================== ESTADO 2: BÚSQUEDA O FILTRO SIN RESULTADOS ==================== -->
+            <Border Visibility="{x:Bind ViewModel.IsEmptySearch, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                    Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="36,36" Margin="0,8">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="480">
+                    <Border Width="64" Height="64" CornerRadius="32" Background="{ThemeResource AppSubtleBackgroundBrush}" HorizontalAlignment="Center">
+                        <FontIcon Glyph="&#xE721;" FontSize="28" Foreground="#0078d4" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="No se encontraron libros" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="{x:Bind ViewModel.EmptySearchMessage, Mode=OneWay}"
+                               FontSize="13" Foreground="{ThemeResource AppTextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+                    <Button Click="OnClearSearchAndFilterClicked" Background="#0078d4" Foreground="White" Padding="16,8" CornerRadius="8" HorizontalAlignment="Center" Margin="0,4,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                            <TextBlock Text="Limpiar búsqueda y filtros" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== MI COLECCIÓN ==================== -->
+            <StackPanel Spacing="16">
+                <!-- Barra superior de colección -->
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="4" Height="18" Background="#0078d4" CornerRadius="2" />
+                        <TextBlock x:Name="CollectionHeaderText" Text="Mi Colección" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.TotalTitlesText, Mode=OneWay}" FontSize="13" Foreground="{ThemeResource AppTextSecondaryBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Click="OnImportBookClicked" ToolTipService.ToolTip="Importar libro (.epub, .pdf)"
+                                Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" Padding="10,6" CornerRadius="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8B5;" FontSize="13" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                <TextBlock x:Name="ImportBookBtnText" Text="Importar libro EPUB" Foreground="{ThemeResource AppTextPrimaryBrush}" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                        <Button Click="OnImportFolderClicked" ToolTipService.ToolTip="Importar carpeta completa de libros"
+                                Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" Padding="10,6" CornerRadius="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xED25;" FontSize="13" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                <TextBlock x:Name="ImportFolderBtnText" Text="Importar carpeta" Foreground="{ThemeResource AppTextPrimaryBrush}" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Chips de Categorías y Filtros -->
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="BookFilterTodos" Content="Todos" Background="#0078d4" Foreground="White" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Todos" />
+                        <Button x:Name="BookFilterEnCurso" Content="En curso" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="En curso" />
+                        <Button x:Name="BookFilterFavoritos" Content="Favoritos" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Favoritos" />
+                        <Button x:Name="BookFilterTerminados" Content="Terminados" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Terminados" />
+                        <Button x:Name="BookFilterOcultos" Content="Ocultos" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Ocultos" />
+
+                        <!-- Categorías dinámicas -->
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.Categories, Mode=OneWay}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="models:Category">
+                                    <Button Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                            BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" VerticalAlignment="Center"
+                                            Click="OnCategoryClicked" Tag="{x:Bind}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Center"
+                                                    Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
+                                                <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}"
+                                                       Stretch="UniformToFill" />
+                                            </Border>
+                                            <FontIcon Glyph="&#xE8EC;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center"
+                                                      Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}" />
+                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}" FontSize="13" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Button.ContextFlyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem Text="Cambiar imagen / portada..." Click="OnChangeCategoryCoverClicked" Tag="{x:Bind}" />
+                                                <MenuFlyoutItem Text="Quitar imagen" Click="OnRemoveCategoryCoverClicked" Tag="{x:Bind}" />
+                                                <MenuFlyoutItem Text="Renombrar categoría..." Click="OnRenameCategoryClicked" Tag="{x:Bind}" />
+                                                <MenuFlyoutSeparator />
+                                                <MenuFlyoutItem Text="Eliminar categoría" Click="OnDeleteCategoryClicked" Tag="{x:Bind}" />
+                                            </MenuFlyout>
+                                        </Button.ContextFlyout>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button Click="OnAddCategoryClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE710;" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock x:Name="NewCategoryBtnText" Text="Nueva categoría" FontSize="13" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Grid de Portadas de Libros -->
+                <GridView Visibility="{x:Bind ViewModel.HasBooks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                          ItemsSource="{x:Bind ViewModel.Books, Mode=OneWay}"
+                          IsItemClickEnabled="True"
+                          ItemClick="OnBookItemClicked"
+                          SelectionMode="None">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="-1" ItemWidth="160" ItemHeight="275" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="models:Book">
+                            <Grid CornerRadius="8" Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                                  BorderThickness="1" Margin="4" ContextRequested="OnCardContextRequested">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="190" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" CornerRadius="8,8,0,0">
+                                    <Border Background="{x:Bind Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}"
+                                            Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12">
+                                            <FontIcon Glyph="&#xE8F1;" FontSize="28" Foreground="#59FFFFFF" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" Foreground="#A8FFFFFF"
+                                                       TextWrapping="Wrap" TextAlignment="Center" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}" Stretch="UniformToFill" />
+
+                                    <Border Background="#BF000000" CornerRadius="4" Padding="5,2" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                                        <TextBlock Text="{x:Bind Format, Mode=OneWay}" FontSize="9" FontWeight="Bold" Foreground="White" />
+                                    </Border>
+
+                                    <Button Background="#99000000" Padding="4" CornerRadius="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                                            Click="OnToggleFavoriteBookClicked" Tag="{x:Bind}">
+                                        <FontIcon Glyph="{x:Bind IsFavorite, Mode=OneWay, Converter={StaticResource BoolToHeartConverter}}" FontSize="11" Foreground="#ff4d4d" />
+                                    </Button>
+
+                                    <ProgressBar Value="{x:Bind ReadingPosition, Mode=OneWay}" Maximum="100" VerticalAlignment="Bottom" Height="3" Foreground="#0078d4" Background="{ThemeResource AppSubtleBackgroundBrush}" />
+                                </Grid>
+
+                                <StackPanel Grid.Row="1" Padding="8,4,8,8" Spacing="2">
+                                    <TextBlock Text="{x:Bind Title}" FontWeight="Bold" FontSize="12" Foreground="{ThemeResource AppTextPrimaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                    <TextBlock Text="{x:Bind Author}" Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="10" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                    <Grid Margin="0,2,0,0">
+                                        <TextBlock Text="{x:Bind FormattedProgress, Mode=OneWay}" Foreground="{ThemeResource AppTextSecondaryBrush}" FontSize="9" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <Grid.ContextFlyout>
+                                    <MenuFlyout Opening="OnBookContextFlyoutOpening">
+                                        <MenuFlyoutItem Text="Abrir en lector" Click="OnContextOpenClicked" Tag="{x:Bind}" />
+                                        <MenuFlyoutItem Text="Buscar portada en línea" Click="OnContextSearchCoverClicked" Tag="{x:Bind}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8B6;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="Alternar favorito" Click="OnContextFavoriteClicked" Tag="{x:Bind}" />
+                                        <MenuFlyoutSubItem Tag="CategorySubMenu" Text="Asignar categoría" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Mover a Biblioteca Manga" Click="OnContextMoveToMangaClicked" Tag="{x:Bind}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE736;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="Ocultar de la biblioteca" Click="OnContextHideClicked" Tag="{x:Bind}" />
+                                    </MenuFlyout>
+                                </Grid.ContextFlyout>
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>
