@@ -69,13 +69,35 @@ public partial class App : Application
         try
         {
             string? startupFilePath = null;
-            var cmdArgs = Environment.GetCommandLineArgs();
-            if (cmdArgs.Length > 1)
+
+            // 1. Detección en modo empaquetado (MSIX) mediante Windows AppLifecycle
+            try
             {
-                var candidate = cmdArgs[1].Trim('\"');
-                if (System.IO.File.Exists(candidate))
+                var activatedArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+                if (activatedArgs?.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.File &&
+                    activatedArgs.Data is Windows.ApplicationModel.Activation.IFileActivatedEventArgs fileArgs &&
+                    fileArgs.Files.Count > 0)
                 {
-                    startupFilePath = candidate;
+                    var path = fileArgs.Files[0].Path;
+                    if (System.IO.File.Exists(path))
+                    {
+                        startupFilePath = path;
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Detección en modo desempaquetado mediante argumentos de línea de comandos
+            if (string.IsNullOrEmpty(startupFilePath))
+            {
+                var cmdArgs = Environment.GetCommandLineArgs();
+                if (cmdArgs.Length > 1)
+                {
+                    var candidate = cmdArgs[1].Trim('\"');
+                    if (System.IO.File.Exists(candidate))
+                    {
+                        startupFilePath = candidate;
+                    }
                 }
             }
 

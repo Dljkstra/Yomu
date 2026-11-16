@@ -73,7 +73,7 @@ public partial class Book : ObservableObject
     public string LngChapters => Localizer != null ? Localizer("Home_Chapters") : "Chapters";
     public string LngContinueBadge => Localizer != null ? Localizer("Home_ContinueBadge") : "CONTINUE";
     public string PageProgressText => TotalPages > 1
-        ? (PageProgressFormatter != null ? PageProgressFormatter(CurrentPage, TotalPages, FormattedProgress) : $"p. {CurrentPage}/{TotalPages} ({FormattedProgress})")
+        ? (PageProgressFormatter != null ? PageProgressFormatter(CurrentPage, TotalPages, FormattedProgress) : $"Pág. {CurrentPage} de {TotalPages} ({FormattedProgress})")
         : FormattedProgress;
 
     // Estados
