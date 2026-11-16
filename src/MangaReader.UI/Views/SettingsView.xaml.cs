@@ -264,6 +264,18 @@ public sealed partial class SettingsView : UserControl
         _ = ViewModel.CheckUpdatesCommand.ExecuteAsync(null);
     }
 
+    private async void OnDownloadUpdateClicked(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(ViewModel.UpdateUrl) && Uri.TryCreate(ViewModel.UpdateUrl, UriKind.Absolute, out var uri))
+        {
+            try
+            {
+                await Windows.System.Launcher.LaunchUriAsync(uri);
+            }
+            catch { }
+        }
+    }
+
     private async void OnSupportKofiClicked(object sender, RoutedEventArgs e)
     {
         try

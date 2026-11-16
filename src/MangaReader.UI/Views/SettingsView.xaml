@@ -298,7 +298,7 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
                         <HyperlinkButton x:Name="BtnDownloadUpdate" Content="Descargar actualización"
                                          Visibility="{x:Bind ViewModel.UpdateUrl, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}"
-                                         NavigateUri="{x:Bind ViewModel.UpdateUrl, Mode=OneWay}" />
+                                         Click="OnDownloadUpdateClicked" />
                     </StackPanel>
 
                     <MenuFlyoutSeparator />
