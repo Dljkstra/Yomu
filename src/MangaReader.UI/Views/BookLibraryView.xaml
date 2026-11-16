@@ -66,9 +66,25 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:Category">
-                            <Button Content="{x:Bind Name}" Click="OnCategoryClicked" Tag="{x:Bind}">
+                            <Button Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}"
+                                    BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Padding="12,5"
+                                    Click="OnCategoryClicked" Tag="{x:Bind}">
+                                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                    <Border Width="20" Height="20" CornerRadius="10"
+                                            Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
+                                        <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}"
+                                               Stretch="UniformToFill" />
+                                    </Border>
+                                    <FontIcon Glyph="&#xE8EC;" FontSize="11" Foreground="#0078d4"
+                                              Visibility="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}" />
+                                    <TextBlock Text="{x:Bind Name, Mode=OneWay}" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
                                 <Button.ContextFlyout>
                                     <MenuFlyout>
+                                        <MenuFlyoutItem Text="Cambiar imagen / portada..." Click="OnChangeCategoryCoverClicked" Tag="{x:Bind}" />
+                                        <MenuFlyoutItem Text="Quitar imagen" Click="OnRemoveCategoryCoverClicked" Tag="{x:Bind}" />
+                                        <MenuFlyoutItem Text="Renombrar categoría..." Click="OnRenameCategoryClicked" Tag="{x:Bind}" />
+                                        <MenuFlyoutSeparator />
                                         <MenuFlyoutItem Text="Eliminar categoría" Click="OnDeleteCategoryClicked" Tag="{x:Bind}" />
                                     </MenuFlyout>
                                 </Button.ContextFlyout>
@@ -144,7 +160,7 @@
                     <DataTemplate x:DataType="models:Book">
                         <Grid CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                              Margin="4" RowSpacing="6">
+                              Margin="4" RowSpacing="6" ContextRequested="OnCardContextRequested">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="220" />
                                 <RowDefinition Height="*" />
@@ -184,10 +200,17 @@
                             </StackPanel>
 
                             <Grid.ContextFlyout>
-                                <MenuFlyout>
+                                <MenuFlyout Opening="OnBookContextFlyoutOpening">
                                     <MenuFlyoutItem Text="Leer libro" Click="OnContextOpenClicked" Tag="{x:Bind}" />
                                     <MenuFlyoutItem Text="Buscar portada en línea" Click="OnContextSearchCoverClicked" Tag="{x:Bind}" />
                                     <MenuFlyoutItem Text="Alternar favorito" Click="OnContextFavoriteClicked" Tag="{x:Bind}" />
+                                    <MenuFlyoutSubItem Tag="CategorySubMenu" Text="Asignar categoría" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="Mover a Biblioteca de Manga" Click="OnContextMoveToMangaClicked" Tag="{x:Bind}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE768;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
                                     <MenuFlyoutItem Text="Ocultar de la biblioteca" Click="OnContextHideClicked" Tag="{x:Bind}" />
                                 </MenuFlyout>
                             </Grid.ContextFlyout>

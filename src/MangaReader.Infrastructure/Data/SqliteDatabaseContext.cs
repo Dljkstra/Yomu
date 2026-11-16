@@ -65,7 +65,8 @@ public class SqliteDatabaseContext
                 Id TEXT PRIMARY KEY,
                 Name TEXT NOT NULL,
                 TargetType INTEGER NOT NULL,
-                DisplayOrder INTEGER NOT NULL DEFAULT 0
+                DisplayOrder INTEGER NOT NULL DEFAULT 0,
+                CoverPath TEXT
             );
 
             CREATE TABLE IF NOT EXISTS Books (
@@ -169,6 +170,15 @@ public class SqliteDatabaseContext
             );
         ";
         cmd.ExecuteNonQuery();
+
+        // Migración: añadir CoverPath a Categories si la base de datos ya existía
+        try
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE Categories ADD COLUMN CoverPath TEXT;";
+            alter.ExecuteNonQuery();
+        }
+        catch (SqliteException) { }
 
         // FTS5 se crea aparte: si el proveedor SQLite no lo trae compilado, la app
         // debe seguir funcionando (el repositorio caerá a búsqueda LIKE).

@@ -50,6 +50,16 @@
                               IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
             </Grid>
 
+            <!-- Selector de destino de biblioteca -->
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,2,0,0">
+                <TextBlock x:Name="DriveDestLabel" Text="Destino de importación:" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                <ComboBox x:Name="DriveDestCombo" SelectedIndex="0" VerticalAlignment="Center" FontSize="12" MinWidth="200">
+                    <ComboBoxItem x:Name="DriveDestItemAsk" Content="Preguntar al descargar" Tag="Ask" />
+                    <ComboBoxItem x:Name="DriveDestItemBooks" Content="📚 Biblioteca de Libros" Tag="Book" />
+                    <ComboBoxItem x:Name="DriveDestItemManga" Content="🎨 Biblioteca de Manga" Tag="Manga" />
+                </ComboBox>
+            </StackPanel>
+
             <TextBlock x:Name="StatusText" Text="" FontSize="12" TextWrapping="Wrap"
                        Foreground="{ThemeResource AppWarnTextBrush}" Visibility="Collapsed" />
         </StackPanel>

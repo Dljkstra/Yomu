@@ -11,6 +11,9 @@ public partial class Category : ObservableObject
 
     public ContentType TargetType { get; set; } = ContentType.Manga;
     public int DisplayOrder { get; set; } = 0;
+
+    [ObservableProperty]
+    private string? _coverPath;
 }
 
 public partial class WatchedFolder : ObservableObject

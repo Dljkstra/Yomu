@@ -27,6 +27,7 @@ public sealed partial class BookDetailView : UserControl
             if (e.PropertyName == nameof(BookDetailViewModel.Current))
             {
                 RebuildShelf();
+                UpdateCategoryCombo();
                 DetailScroller?.ChangeView(0, 0, null);
             }
         };
@@ -54,6 +55,9 @@ public sealed partial class BookDetailView : UserControl
         if (OptFavoriteText != null) OptFavoriteText.Text = isEs ? "Alternar favorito" : "Toggle favorite";
         if (OptHideText != null) OptHideText.Text = isEs ? "Ocultar de la biblioteca" : "Hide from library";
         if (OptDeleteText != null) OptDeleteText.Text = isEs ? "Eliminar de la biblioteca" : "Remove from library";
+        if (OptMoveToMangaText != null) OptMoveToMangaText.Text = loc["Lib_MoveToManga"];
+        if (DetailCategoryHeader != null) DetailCategoryHeader.Text = isEs ? "Categoría" : "Category";
+        UpdateCategoryCombo();
         Bindings.Update();
     }
 
@@ -199,5 +203,45 @@ public sealed partial class BookDetailView : UserControl
             }
         }
         catch { /* el usuario canceló o el picker falló */ }
+    }
+
+    private void UpdateCategoryCombo()
+    {
+        if (DetailCategoryCombo == null) return;
+        DetailCategoryCombo.SelectionChanged -= OnCategorySelectionChanged;
+        DetailCategoryCombo.Items.Clear();
+
+        var loc = Services.AppServices.Loc;
+        DetailCategoryCombo.Items.Add(new ComboBoxItem { Content = loc["Cat_None"], Tag = null });
+
+        var book = ViewModel.Current;
+        int selectedIdx = 0;
+        int i = 1;
+        foreach (var cat in ViewModel.AvailableCategories)
+        {
+            var item = new ComboBoxItem { Content = cat.Name, Tag = cat.Id };
+            DetailCategoryCombo.Items.Add(item);
+            if (book?.CategoryId == cat.Id)
+            {
+                selectedIdx = i;
+            }
+            i++;
+        }
+        DetailCategoryCombo.SelectedIndex = selectedIdx;
+        DetailCategoryCombo.SelectionChanged += OnCategorySelectionChanged;
+    }
+
+    private async void OnCategorySelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DetailCategoryCombo.SelectedItem is ComboBoxItem item)
+        {
+            string? catId = item.Tag as string;
+            await ViewModel.SetCategoryAsync(catId);
+        }
+    }
+
+    private async void OnMoveToMangaClicked(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.MoveToOtherLibraryAsync();
     }
 }

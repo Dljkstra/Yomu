@@ -124,6 +124,7 @@ public partial class BookDetailViewModel : ObservableObject
             catch { /* el placeholder cubre la ausencia */ }
         }
 
+        await LoadCategoriesAsync();
         RefreshDerived();
         RebuildInfoRows();
         RebuildShelf(shelfContext, book);
@@ -258,7 +259,43 @@ public partial class BookDetailViewModel : ObservableObject
         Add(isEs ? "Añadido" : "Added", b.DateAdded.ToString(isEs ? "dd/MM/yyyy" : "yyyy-MM-dd"));
         if (b.LastRead.HasValue)
             Add(isEs ? "Última sesión" : "Last session", (string)relative.Convert(b.LastRead.Value, typeof(string), null!, "es")!);
+        if (!string.IsNullOrEmpty(b.CategoryId))
+        {
+            var cat = AvailableCategories.FirstOrDefault(c => c.Id == b.CategoryId);
+            if (cat != null)
+                Add(isEs ? "Categoría" : "Category", cat.Name);
+        }
         Add(isEs ? "Etiquetas" : "Tags", b.Tags);
+    }
+
+    public ObservableCollection<Category> AvailableCategories { get; } = new();
+
+    public async Task LoadCategoriesAsync()
+    {
+        var b = Current;
+        if (b == null) return;
+        var cats = await AppServices.CategoryRepository.GetAllAsync(b.ContentType);
+        AvailableCategories.Clear();
+        foreach (var c in cats) AvailableCategories.Add(c);
+    }
+
+    public async Task SetCategoryAsync(string? categoryId)
+    {
+        var b = Current;
+        if (b == null) return;
+        b.CategoryId = categoryId;
+        await AppServices.BookRepository.UpdateAsync(b);
+        RebuildInfoRows();
+    }
+
+    public async Task MoveToOtherLibraryAsync()
+    {
+        var b = Current;
+        if (b == null) return;
+        b.ContentType = b.ContentType == ContentType.Manga ? ContentType.Book : ContentType.Manga;
+        b.CategoryId = null;
+        await AppServices.BookRepository.UpdateAsync(b);
+        RequestClose?.Invoke();
     }
 
     public void RefreshInfoRows() => RebuildInfoRows();

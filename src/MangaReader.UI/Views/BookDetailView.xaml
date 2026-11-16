@@ -310,12 +310,29 @@
                                         <TextBlock x:Name="OptResetProgressText" Text="Marcar como no leído" FontSize="13" />
                                     </StackPanel>
                                 </Button>
+                                <Button Click="OnMoveToMangaClicked" Style="{StaticResource DetailOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE768;" FontSize="14" Foreground="#0078d4" Width="20" />
+                                        <TextBlock x:Name="OptMoveToMangaText" Text="Mover a Biblioteca de Manga" FontSize="13" />
+                                    </StackPanel>
+                                </Button>
                                 <Button Click="OnToggleFavoriteClicked" Style="{StaticResource DetailOptionButtonStyle}">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <FontIcon Glyph="&#xEB51;" FontSize="14" Foreground="#ff5a5a" Width="20" />
                                         <TextBlock x:Name="OptFavoriteText" Text="Alternar favorito" FontSize="13" />
                                     </StackPanel>
                                 </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                                BorderThickness="1" CornerRadius="16" Padding="14">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE8EC;" FontSize="13" Foreground="#0078d4" />
+                                    <TextBlock x:Name="DetailCategoryHeader" Text="Categoría" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                </StackPanel>
+                                <ComboBox x:Name="DetailCategoryCombo" HorizontalAlignment="Stretch" SelectionChanged="OnCategorySelectionChanged" />
                             </StackPanel>
                         </Border>
 

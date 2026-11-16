@@ -39,6 +39,10 @@ public sealed partial class GoogleDriveImportView : UserControl
         if (DriveTitleText != null) DriveTitleText.Text = loc["Drive_Title"];
         if (DriveDescText != null) DriveDescText.Text = loc["Drive_Desc"];
         if (AnalyzeButtonText != null) AnalyzeButtonText.Text = loc["Drive_Analyze"];
+        if (DriveDestLabel != null) DriveDestLabel.Text = loc["Drive_DestHeader"];
+        if (DriveDestItemAsk != null) DriveDestItemAsk.Content = loc["Drive_DestAsk"];
+        if (DriveDestItemBooks != null) DriveDestItemBooks.Content = loc["Drive_DestBooks"];
+        if (DriveDestItemManga != null) DriveDestItemManga.Content = loc["Drive_DestManga"];
     }
 
     private async void OnAnalyzeClick(object sender, RoutedEventArgs e)
@@ -133,8 +137,54 @@ public sealed partial class GoogleDriveImportView : UserControl
         if (sender is not FrameworkElement { DataContext: DriveRowVm vm }) return;
         if (!vm.Node.IsSupportedDocument || vm.IsBusy || vm.IsImported) return;
 
+        var loc = AppServices.Loc;
+        ContentType? targetType = null;
+        string? destTag = (DriveDestCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+
+        if (destTag == "Book")
+        {
+            targetType = ContentType.Book;
+        }
+        else if (destTag == "Manga")
+        {
+            targetType = ContentType.Manga;
+        }
+        else
+        {
+            // Modo "Preguntar": consultar al usuario mediante ContentDialog
+            var dialog = new ContentDialog
+            {
+                Title = loc["Drive_DialogTitle"],
+                Content = new TextBlock
+                {
+                    Text = loc.Get("Drive_DialogPrompt", vm.DisplayName),
+                    TextWrapping = TextWrapping.Wrap,
+                    FontSize = 14
+                },
+                PrimaryButtonText = loc["Drive_BtnBooks"],
+                SecondaryButtonText = loc["Drive_BtnManga"],
+                CloseButtonText = loc["Detail_CancelBtn"],
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = this.XamlRoot
+            };
+
+            var res = await dialog.ShowAsync();
+            if (res == ContentDialogResult.Primary)
+            {
+                targetType = ContentType.Book;
+            }
+            else if (res == ContentDialogResult.Secondary)
+            {
+                targetType = ContentType.Manga;
+            }
+            else
+            {
+                return;
+            }
+        }
+
         vm.IsBusy = true;
-        vm.StatusText = "Descargando…";
+        vm.StatusText = loc["Drive_Downloading"];
 
         try
         {
@@ -142,18 +192,19 @@ public sealed partial class GoogleDriveImportView : UserControl
             string dest = Path.Combine(DataPaths.GoogleDriveImportsPath, Sanitize(folderName));
 
             var progress = new Progress<double>(p =>
-                vm.StatusText = $"Descargando… {p * 100:0}%");
+                vm.StatusText = $"{loc["Drive_Downloading"]} {p * 100:0}%");
 
             string localPath = await AppServices.GoogleDrive.DownloadFileAsync(vm.Node, dest, progress);
 
-            vm.StatusText = "Generando portada…";
-            Book book = await ImportLocalFileAsync(localPath);
+            vm.StatusText = loc.IsSpanish ? "Generando portada…" : "Generating cover…";
+            Book book = await ImportLocalFileAsync(localPath, targetType);
 
             vm.ImportedCoverPath = book.CoverPath;
             vm.IsImported = true;
+            string destName = book.ContentType == ContentType.Book ? (loc.IsSpanish ? "Libros" : "Books") : "Manga";
             vm.StatusText = string.IsNullOrWhiteSpace(book.Title)
-                ? "Añadido a la biblioteca"
-                : $"Añadido · {book.Title}";
+                ? $"{loc["Drive_Imported"]} ({destName})"
+                : $"{loc["Drive_Imported"]} ({destName}) · {book.Title}";
 
             OnLibraryChanged?.Invoke();
         }
@@ -176,16 +227,32 @@ public sealed partial class GoogleDriveImportView : UserControl
     /// Registra el archivo descargado usando el mismo pipeline que el escáner / apertura manual:
     /// detección, metadatos, portada interna y, si no la hay, búsqueda en línea.
     /// </summary>
-    private static async Task<Book> ImportLocalFileAsync(string path)
+    private static async Task<Book> ImportLocalFileAsync(string path, ContentType? targetType = null)
     {
         var existing = await AppServices.BookRepository.GetByPathAsync(path);
-        if (existing != null) return existing;
+        if (existing != null)
+        {
+            if (targetType.HasValue && existing.ContentType != targetType.Value)
+            {
+                existing.ContentType = targetType.Value;
+                await AppServices.BookRepository.UpdateAsync(existing);
+            }
+            return existing;
+        }
 
         // Dedup por contenido: si el mismo archivo ya está en la biblioteca (otra ruta
         // o carpeta), no se duplica al volver a descargarlo.
         string quickHash = AppServices.DetectionService.ComputeQuickHash(path);
         var byHash = await AppServices.BookRepository.GetByQuickHashAsync(quickHash);
-        if (byHash != null) return byHash;
+        if (byHash != null)
+        {
+            if (targetType.HasValue && byHash.ContentType != targetType.Value)
+            {
+                byHash.ContentType = targetType.Value;
+                await AppServices.BookRepository.UpdateAsync(byHash);
+            }
+            return byHash;
+        }
 
         var detection = await AppServices.DetectionService.DetectFileAsync(path);
         var info = new FileInfo(path);
@@ -197,7 +264,7 @@ public sealed partial class GoogleDriveImportView : UserControl
             FileSize = info.Length,
             DateAdded = DateTime.UtcNow,
             Format = detection.Format,
-            ContentType = detection.SuggestedContentType,
+            ContentType = targetType ?? detection.SuggestedContentType,
             Title = Path.GetFileNameWithoutExtension(info.Name),
             QuickHash = quickHash
         };

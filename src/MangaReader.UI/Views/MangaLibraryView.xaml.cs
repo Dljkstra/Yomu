@@ -1,4 +1,5 @@
 using MangaReader.Domain.Models;
+using MangaReader.UI.Services;
 using MangaReader.UI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -147,6 +148,78 @@ public sealed partial class MangaLibraryView : UserControl
         }
     }
 
+    private Book? _currentContextBook;
+
+    private void OnCardContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs args)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is Book book)
+        {
+            _currentContextBook = book;
+        }
+    }
+
+    private void OnBookContextFlyoutOpening(object sender, object e)
+    {
+        var book = _currentContextBook;
+        if (sender is MenuFlyout flyout && book != null)
+        {
+            var subItem = flyout.Items.OfType<MenuFlyoutSubItem>().FirstOrDefault(i => (string?)i.Tag == "CategorySubMenu");
+            if (subItem != null)
+            {
+                subItem.Items.Clear();
+                var loc = Services.AppServices.Loc;
+                subItem.Text = loc["Cat_Assign"];
+
+                var noneItem = new MenuFlyoutItem { Text = loc["Cat_None"] };
+                if (string.IsNullOrEmpty(book.CategoryId))
+                {
+                    noneItem.Icon = new FontIcon { Glyph = "\uE73E" };
+                }
+                noneItem.Click += async (s, args) =>
+                {
+                    await ViewModel.AssignCategoryAsync(book, null);
+                };
+                subItem.Items.Add(noneItem);
+
+                foreach (var cat in ViewModel.Categories)
+                {
+                    var catItem = new MenuFlyoutItem { Text = cat.Name };
+                    if (book.CategoryId == cat.Id)
+                    {
+                        catItem.Icon = new FontIcon { Glyph = "\uE73E" };
+                    }
+                    else if (!string.IsNullOrEmpty(cat.CoverPath))
+                    {
+                        catItem.Icon = new FontIcon { Glyph = "\uEB9F" };
+                    }
+                    string catId = cat.Id;
+                    catItem.Click += async (s, args) =>
+                    {
+                        await ViewModel.AssignCategoryAsync(book, catId);
+                    };
+                    subItem.Items.Add(catItem);
+                }
+
+                subItem.Items.Add(new MenuFlyoutSeparator());
+                var newItem = new MenuFlyoutItem { Text = loc["Cat_New"] };
+                newItem.Icon = new FontIcon { Glyph = "\uE710" };
+                newItem.Click += (s, args) => OnAddCategoryClicked(s, args);
+                subItem.Items.Add(newItem);
+            }
+        }
+    }
+
+    private async void OnContextMoveToBooksClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem item && item.Tag is Book book)
+        {
+            book.ContentType = ContentType.Book;
+            book.CategoryId = null;
+            await Services.AppServices.BookRepository.UpdateAsync(book);
+            await ViewModel.LoadBooksAsync();
+        }
+    }
+
     private void OnCategoryClicked(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is Category cat)
@@ -166,19 +239,141 @@ public sealed partial class MangaLibraryView : UserControl
 
     private async void OnAddCategoryClicked(object sender, RoutedEventArgs e)
     {
-        var inputTextBox = new TextBox { PlaceholderText = "Nombre de la categoría..." };
+        var loc = Services.AppServices.Loc;
+        string? selectedImagePath = null;
+
+        var stack = new StackPanel { Spacing = 12 };
+        var inputTextBox = new TextBox { PlaceholderText = loc.IsSpanish ? "Nombre de la categoría..." : "Category name..." };
+        stack.Children.Add(inputTextBox);
+
+        var pickImageBtn = new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    new FontIcon { Glyph = "\uEB9F", FontSize = 13 },
+                    new TextBlock { Text = loc["Cat_SelectImage"] }
+                }
+            }
+        };
+
+        var imagePreviewText = new TextBlock
+        {
+            Text = "",
+            FontSize = 11,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Microsoft.UI.Xaml.Application.Current.Resources["AppSuccessTextBrush"],
+            Visibility = Visibility.Collapsed
+        };
+
+        pickImageBtn.Click += async (s, args) =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.ViewMode = PickerViewMode.Thumbnail;
+                picker.SuggestedStartLocation = PickerLocationId.PicturesLibrary;
+                picker.FileTypeFilter.Add(".jpg");
+                picker.FileTypeFilter.Add(".jpeg");
+                picker.FileTypeFilter.Add(".png");
+                picker.FileTypeFilter.Add(".webp");
+                var hwnd = MainWindow.Instance.WindowHandle;
+                InitializeWithWindow.Initialize(picker, hwnd);
+
+                var file = await picker.PickSingleFileAsync();
+                if (file != null)
+                {
+                    string dest = System.IO.Path.Combine(DataPaths.CoversPath, $"cat_{Guid.NewGuid():N}{System.IO.Path.GetExtension(file.Path)}");
+                    System.IO.File.Copy(file.Path, dest, true);
+                    selectedImagePath = dest;
+                    imagePreviewText.Text = $"✓ {loc["Cat_ImageSelected"]}: {file.Name}";
+                    imagePreviewText.Visibility = Visibility.Visible;
+                }
+            }
+            catch { }
+        };
+
+        stack.Children.Add(pickImageBtn);
+        stack.Children.Add(imagePreviewText);
+
         var dialog = new ContentDialog
         {
-            Title = "Nueva categoría de Manga",
-            Content = inputTextBox,
-            PrimaryButtonText = "Crear",
-            CloseButtonText = "Cancelar",
+            Title = loc.IsSpanish ? "Nueva categoría de Manga" : "New Manga Category",
+            Content = stack,
+            PrimaryButtonText = loc.IsSpanish ? "Crear" : "Create",
+            CloseButtonText = loc["Detail_CancelBtn"],
+            DefaultButton = ContentDialogButton.Primary,
             XamlRoot = this.XamlRoot
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(inputTextBox.Text))
         {
-            await ViewModel.AddCategoryAsync(inputTextBox.Text);
+            await ViewModel.AddCategoryAsync(inputTextBox.Text, selectedImagePath);
+        }
+    }
+
+    private async void OnChangeCategoryCoverClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem item && item.Tag is Category cat)
+        {
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.ViewMode = PickerViewMode.Thumbnail;
+                picker.SuggestedStartLocation = PickerLocationId.PicturesLibrary;
+                picker.FileTypeFilter.Add(".jpg");
+                picker.FileTypeFilter.Add(".jpeg");
+                picker.FileTypeFilter.Add(".png");
+                picker.FileTypeFilter.Add(".webp");
+                var hwnd = MainWindow.Instance.WindowHandle;
+                InitializeWithWindow.Initialize(picker, hwnd);
+
+                var file = await picker.PickSingleFileAsync();
+                if (file != null)
+                {
+                    string dest = System.IO.Path.Combine(DataPaths.CoversPath, $"cat_{cat.Id}{System.IO.Path.GetExtension(file.Path)}");
+                    System.IO.File.Copy(file.Path, dest, true);
+                    cat.CoverPath = dest;
+                    await ViewModel.UpdateCategoryAsync(cat);
+                }
+            }
+            catch { }
+        }
+    }
+
+    private async void OnRemoveCategoryCoverClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem item && item.Tag is Category cat)
+        {
+            cat.CoverPath = null;
+            await ViewModel.UpdateCategoryAsync(cat);
+        }
+    }
+
+    private async void OnRenameCategoryClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem item && item.Tag is Category cat)
+        {
+            var loc = Services.AppServices.Loc;
+            var box = new TextBox { Text = cat.Name };
+            var dialog = new ContentDialog
+            {
+                Title = loc["Cat_Rename"],
+                Content = box,
+                PrimaryButtonText = loc.IsSpanish ? "Guardar" : "Save",
+                CloseButtonText = loc["Detail_CancelBtn"],
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = this.XamlRoot
+            };
+
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
+            {
+                cat.Name = box.Text.Trim();
+                await ViewModel.UpdateCategoryAsync(cat);
+            }
         }
     }
 

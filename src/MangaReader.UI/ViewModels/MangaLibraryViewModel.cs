@@ -384,8 +384,7 @@ public partial class MangaLibraryViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    public async Task AddCategoryAsync(string categoryName)
+    public async Task AddCategoryAsync(string categoryName, string? coverPath = null)
     {
         if (string.IsNullOrWhiteSpace(categoryName)) return;
 
@@ -393,11 +392,28 @@ public partial class MangaLibraryViewModel : ObservableObject
         {
             Name = categoryName.Trim(),
             TargetType = ContentType.Manga,
-            DisplayOrder = Categories.Count + 1
+            DisplayOrder = Categories.Count + 1,
+            CoverPath = coverPath
         };
 
         await _categoryRepository.AddAsync(cat);
         await LoadCategoriesAsync();
+    }
+
+    public async Task UpdateCategoryAsync(Category category)
+    {
+        await _categoryRepository.UpdateAsync(category);
+        await LoadCategoriesAsync();
+    }
+
+    public async Task AssignCategoryAsync(Book book, string? categoryId)
+    {
+        book.CategoryId = categoryId;
+        await _bookRepository.UpdateAsync(book);
+        if (SelectedCategory != null && SelectedCategory.Id != categoryId)
+        {
+            await LoadBooksAsync();
+        }
     }
 
     [RelayCommand]
