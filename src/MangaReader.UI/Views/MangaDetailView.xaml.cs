@@ -24,6 +24,13 @@ public sealed partial class MangaDetailView : UserControl
     {
         InitializeComponent();
         ViewModel = new MangaDetailViewModel();
+
+        // Al cambiar los capítulos de la serie, reconstruir la lista de tarjetas de inmediato
+        ViewModel.Chapters.CollectionChanged += (s, e) =>
+        {
+            RebuildChapters();
+        };
+
         ViewModel.PropertyChanged += (s, e) =>
         {
             if (e.PropertyName == nameof(MangaDetailViewModel.Current))
@@ -31,7 +38,15 @@ public sealed partial class MangaDetailView : UserControl
                 RebuildMiniShelf();
                 RebuildChapters();
                 UpdateCategoryCombo();
-                DetailScroller?.ChangeView(0, 0, null);
+                DetailScroller?.ChangeView(0, 0, 1.0f, true);
+                Bindings.Update();
+            }
+            else if (e.PropertyName == nameof(MangaDetailViewModel.ProfileTitle) ||
+                     e.PropertyName == nameof(MangaDetailViewModel.ProfileCoverPath) ||
+                     e.PropertyName == nameof(MangaDetailViewModel.ProfileDescription) ||
+                     e.PropertyName == nameof(MangaDetailViewModel.ProfileAuthor))
+            {
+                Bindings.Update();
             }
             else if (e.PropertyName == nameof(MangaDetailViewModel.HasChaptersList))
             {
@@ -39,9 +54,6 @@ public sealed partial class MangaDetailView : UserControl
                 {
                     ChaptersSection.Visibility = ViewModel.HasChaptersList
                         ? Visibility.Visible : Visibility.Collapsed;
-                    // La colección Chapters se rellena en LoadProfileAsync, que corre
-                    // después de que base.SetBookAsync dispara el cambio de "Current":
-                    // reconstruir aquí garantiza que las tarjetas reflejen los capítulos ya cargados.
                     RebuildChapters();
                 }
             }

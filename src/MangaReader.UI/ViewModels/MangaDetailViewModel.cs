@@ -46,9 +46,28 @@ public partial class MangaDetailViewModel : BookDetailViewModel
             {
                 RefreshDerived();
                 RebuildInfoRows();
-                _ = LoadProfileAsync(Current);
+                _ = LoadProfileAsync(Current, _currentOperationId);
             }
         };
+    }
+
+    public override void Reset()
+    {
+        base.Reset();
+        Chapters.Clear();
+        ProfileTitle = string.Empty;
+        ProfileAuthor = string.Empty;
+        ProfileDescription = string.Empty;
+        ProfileCoverPath = null;
+        SeriesName = string.Empty;
+        TotalChaptersOwned = 0;
+        TotalPagesInSeries = 0;
+        ChaptersSummaryText = string.Empty;
+        ReadingTimeText = string.Empty;
+        SeriesFileSizeText = string.Empty;
+        HasChaptersList = false;
+        SeriesProgress = 0;
+        SeriesProgressText = string.Empty;
     }
 
     /// <summary>
@@ -57,8 +76,43 @@ public partial class MangaDetailViewModel : BookDetailViewModel
     /// </summary>
     public override async Task SetBookAsync(Book book, IEnumerable<Book>? shelfContext = null)
     {
+        int opId = Interlocked.Increment(ref _currentOperationId);
+
+        // 1. Sincronización instantánea: muestra el ancla de inmediato y borra el manga previo
+        ApplySynchronousAnchor(book);
+
+        // 2. Ejecutar base (que también respeta _currentOperationId)
         await base.SetBookAsync(book, shelfContext);
-        await LoadProfileAsync(book);
+        if (opId != _currentOperationId) return;
+
+        // 3. Cargar perfil agrupado con capítulos hermanos
+        await LoadProfileAsync(book, opId);
+    }
+
+    private void ApplySynchronousAnchor(Book anchor)
+    {
+        bool isEs = AppServices.Loc.IsSpanish;
+        SeriesName = !string.IsNullOrWhiteSpace(anchor.Series)
+            ? anchor.Series.Trim()
+            : StripChapterNumbers(anchor.Title);
+        ProfileTitle = !string.IsNullOrWhiteSpace(SeriesName) ? SeriesName : anchor.Title;
+        ProfileAuthor = anchor.Author ?? anchor.Artist ?? string.Empty;
+        ProfileDescription = anchor.Description ?? string.Empty;
+        ProfileCoverPath = anchor.CoverPath;
+
+        Chapters.Clear();
+        Chapters.Add(anchor);
+        TotalChaptersOwned = 1;
+        HasChaptersList = true;
+        TotalPagesInSeries = Math.Max(1, anchor.TotalPages);
+
+        var capWord = isEs ? "capítulo" : "chapter";
+        var pagWord = TotalPagesInSeries == 1 ? (isEs ? "página" : "page") : (isEs ? "páginas" : "pages");
+        ChaptersSummaryText = $"1 {capWord} · {TotalPagesInSeries} {pagWord}";
+        SeriesFileSizeText = FormatFileSizeStatic(anchor.FileSize);
+        SeriesProgress = anchor.IsCompleted ? 100 : (anchor.ReadingPosition > 0 ? (double)anchor.ReadingPosition : 0);
+        SeriesProgressText = string.Empty;
+        ReadingTimeText = string.Empty;
     }
 
     public override Task SwitchToAsync(Book book)
@@ -67,11 +121,13 @@ public partial class MangaDetailViewModel : BookDetailViewModel
         return SetBookAsync(book, shelf);
     }
 
-    private async Task LoadProfileAsync(Book anchor)
+    private async Task LoadProfileAsync(Book anchor, int opId)
     {
         try
         {
             var allManga = await AppServices.BookRepository.GetAllAsync(ContentType.Manga);
+            if (opId != _currentOperationId) return;
+
             var key = SeriesKeyOf(anchor);
             var siblings = allManga
                 .Where(b => !b.IsHidden && SeriesKeyOf(b) == key)
@@ -79,6 +135,8 @@ public partial class MangaDetailViewModel : BookDetailViewModel
                 .ThenBy(b => b.Volume ?? 0)
                 .ThenBy(b => b.Title, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+
+            if (opId != _currentOperationId) return;
 
             Chapters.Clear();
             foreach (var s in siblings) Chapters.Add(s);

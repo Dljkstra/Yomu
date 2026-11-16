@@ -58,6 +58,9 @@ public partial class BookDetailViewModel : ObservableObject
     /// <summary>La ficha solicita volver a la vista anterior.</summary>
     public event Action? RequestClose;
 
+    /// <summary>Identificador de secuencia para cancelar operaciones asíncronas desfasadas si el usuario abre otro título.</summary>
+    protected int _currentOperationId;
+
     public BookDetailViewModel()
     {
         AppServices.Loc.LanguageChanged += () =>
@@ -67,13 +70,38 @@ public partial class BookDetailViewModel : ObservableObject
         };
     }
 
+    /// <summary>Limpia completamente el estado de la ficha para evitar que queden datos del libro anterior en pantalla.</summary>
+    public virtual void Reset()
+    {
+        Interlocked.Increment(ref _currentOperationId);
+        Current = null;
+        IsLastSession = false;
+        AuthorLine = string.Empty;
+        ProgressDetailText = string.Empty;
+        ResumeLine = string.Empty;
+        TimeRemainingText = string.Empty;
+        HasReadingProgress = false;
+        FileSizeText = string.Empty;
+        ChapterProgressText = string.Empty;
+        ShelfItems.Clear();
+        InfoRows.Clear();
+        AvailableCategories.Clear();
+    }
+
     /// <summary>Carga un libro en la ficha; shelf da contexto al conmutador rápido.</summary>
     public virtual async Task SetBookAsync(Book book, IEnumerable<Book>? shelfContext = null)
     {
+        int opId = Interlocked.Increment(ref _currentOperationId);
         Current = book;
         IsLastSession = book.LastRead.HasValue
             && shelfContext != null
             && shelfContext.OrderByDescending(b => b.LastRead ?? DateTime.MinValue).FirstOrDefault()?.Id == book.Id;
+
+        // Inmediatamente derivar campos y reconstruir UI de forma sincrónica para que la vista
+        // nunca muestre los datos del libro anterior mientras los procesos asíncronos trabajan.
+        RefreshDerived();
+        RebuildInfoRows();
+        RebuildShelf(shelfContext, book);
 
         // Relleno diferido: libros añadidos antes sin metadatos (autor/descripción/páginas)
         if (NeedsMetadata(book))
@@ -81,10 +109,12 @@ public partial class BookDetailViewModel : ObservableObject
             try
             {
                 await AppServices.ScannerService.PopulateMetadataAsync(book);
+                if (opId != _currentOperationId) return;
                 await AppServices.BookRepository.UpdateAsync(book);
             }
             catch { /* sin metadatos: la ficha muestra lo que haya */ }
         }
+        if (opId != _currentOperationId) return;
 
         // Auto-corregir sinopsis heredadas que siguen en Markdown crudo (enlaces,
         // **negrita**, reglas ___): se limpian y persisten aquí mismo, sin depender
@@ -99,6 +129,7 @@ public partial class BookDetailViewModel : ObservableObject
                 catch { /* persistencia opcional: la ficha ya muestra el texto limpio */ }
             }
         }
+        if (opId != _currentOperationId) return;
 
         // Un PDF de manga no arrastra metadatos propios: enriquecer desde
         // MangaDex/AniList (portada + sinopsis + autor + género). Respeta el
@@ -111,6 +142,7 @@ public partial class BookDetailViewModel : ObservableObject
             }
             catch { /* sin conexión o sin coincidencia fiable */ }
         }
+        if (opId != _currentOperationId) return;
 
         // Asegurar portada local antes de pintar el hero (no crítico)
         if (string.IsNullOrEmpty(book.CoverPath) || !File.Exists(book.CoverPath))
@@ -118,13 +150,17 @@ public partial class BookDetailViewModel : ObservableObject
             try
             {
                 book.CoverPath = await AppServices.CoverService.GetOrCreateCoverAsync(book);
+                if (opId != _currentOperationId) return;
                 if (!string.IsNullOrEmpty(book.CoverPath))
                     await AppServices.BookRepository.UpdateAsync(book);
             }
             catch { /* el placeholder cubre la ausencia */ }
         }
+        if (opId != _currentOperationId) return;
 
         await LoadCategoriesAsync();
+        if (opId != _currentOperationId) return;
+
         RefreshDerived();
         RebuildInfoRows();
         RebuildShelf(shelfContext, book);

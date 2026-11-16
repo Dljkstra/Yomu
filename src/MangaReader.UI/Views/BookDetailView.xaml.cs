@@ -28,7 +28,8 @@ public sealed partial class BookDetailView : UserControl
             {
                 RebuildShelf();
                 UpdateCategoryCombo();
-                DetailScroller?.ChangeView(0, 0, null);
+                DetailScroller?.ChangeView(0, 0, 1.0f, true);
+                Bindings.Update();
             }
         };
         Loaded += (s, e) => ApplyLocalization();

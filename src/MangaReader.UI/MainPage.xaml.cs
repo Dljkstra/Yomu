@@ -87,6 +87,7 @@ public sealed partial class MainPage : Page
         BookDetailOverlay.ViewModel.RequestOpenReader += book =>
         {
             BookDetailOverlay.Visibility = Visibility.Collapsed;
+            BookDetailOverlay.ViewModel.Reset();
             if (book.Format == FormatType.Epub)
             {
                 OpenEpubReader(book);
@@ -99,12 +100,14 @@ public sealed partial class MainPage : Page
         BookDetailOverlay.ViewModel.RequestClose += () =>
         {
             BookDetailOverlay.Visibility = Visibility.Collapsed;
+            BookDetailOverlay.ViewModel.Reset();
             RefreshAllLibraries();
         };
 
         MangaDetailOverlay.ViewModel.RequestOpenReader += book =>
         {
             MangaDetailOverlay.Visibility = Visibility.Collapsed;
+            MangaDetailOverlay.ViewModel.Reset();
             if (book.Format == FormatType.Epub)
             {
                 OpenEpubReader(book);
@@ -117,6 +120,7 @@ public sealed partial class MainPage : Page
         MangaDetailOverlay.ViewModel.RequestClose += () =>
         {
             MangaDetailOverlay.Visibility = Visibility.Collapsed;
+            MangaDetailOverlay.ViewModel.Reset();
             RefreshAllLibraries();
         };
 
@@ -247,7 +251,9 @@ public sealed partial class MainPage : Page
     {
         _currentViewIndex = viewIndex;
         BookDetailOverlay.Visibility = Visibility.Collapsed; // cambiar de sección cierra la ficha
+        BookDetailOverlay.ViewModel.Reset();
         MangaDetailOverlay.Visibility = Visibility.Collapsed;
+        MangaDetailOverlay.ViewModel.Reset();
 
         UpdateTopBarButtons(viewIndex);
         UpdateNavViewSelection(viewIndex);
@@ -692,12 +698,16 @@ public sealed partial class MainPage : Page
         if (book.ContentType == ContentType.Manga)
         {
             BookDetailOverlay.Visibility = Visibility.Collapsed;
+            BookDetailOverlay.ViewModel.Reset();
+            MangaDetailOverlay.ViewModel.Reset();
             MangaDetailOverlay.Visibility = Visibility.Visible;
             _ = MangaDetailOverlay.ViewModel.SetBookAsync(book, shelf);
         }
         else
         {
             MangaDetailOverlay.Visibility = Visibility.Collapsed;
+            MangaDetailOverlay.ViewModel.Reset();
+            BookDetailOverlay.ViewModel.Reset();
             BookDetailOverlay.Visibility = Visibility.Visible;
             _ = BookDetailOverlay.ViewModel.SetBookAsync(book, shelf);
         }
