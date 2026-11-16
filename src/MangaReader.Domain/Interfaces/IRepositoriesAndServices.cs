@@ -20,6 +20,7 @@ public interface IBookRepository
     Task MarkMissingAsync(string bookId, bool isMissing);
     Task ExportLibraryBackupAsync(string destinationFilePath);
     Task ImportLibraryBackupAsync(string sourceFilePath);
+    Task<int> OptimizeLibraryAsync(string? coversDirectory = null);
 }
 
 public interface IAnnotationRepository

@@ -191,4 +191,60 @@ public class SqliteDatabaseContext
         }
     }
 
+    public async Task<int> VacuumAndOptimizeAsync(string? coversDirectory = null)
+    {
+        return await Task.Run(() =>
+        {
+            int deletedCovers = 0;
+            using (var connection = new SqliteConnection(_connectionString))
+            {
+                connection.Open();
+
+                var activeCoverPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var cmd = connection.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT CoverPath FROM Books WHERE CoverPath IS NOT NULL AND CoverPath != '';";
+                    using var reader = cmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        var path = reader.GetString(0);
+                        if (!string.IsNullOrEmpty(path))
+                        {
+                            activeCoverPaths.Add(path);
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(coversDirectory) && Directory.Exists(coversDirectory))
+                {
+                    try
+                    {
+                        var files = Directory.GetFiles(coversDirectory);
+                        foreach (var f in files)
+                        {
+                            if (!activeCoverPaths.Contains(f))
+                            {
+                                try
+                                {
+                                    File.Delete(f);
+                                    deletedCovers++;
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                using (var cmdOpt = connection.CreateCommand())
+                {
+                    cmdOpt.CommandText = "PRAGMA optimize; VACUUM;";
+                    cmdOpt.ExecuteNonQuery();
+                }
+            }
+
+            return deletedCovers;
+        });
+    }
+
 }

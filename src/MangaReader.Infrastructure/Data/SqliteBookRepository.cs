@@ -360,6 +360,11 @@ public class SqliteBookRepository : IBookRepository
         cmd.Parameters.AddWithValue("@QuickHash", (object?)book.QuickHash ?? DBNull.Value);
     }
 
+    public Task<int> OptimizeLibraryAsync(string? coversDirectory = null)
+    {
+        return _context.VacuumAndOptimizeAsync(coversDirectory);
+    }
+
     private static Book MapBook(SqliteDataReader reader)
     {
         return new Book

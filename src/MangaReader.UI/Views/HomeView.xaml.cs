@@ -78,6 +78,13 @@ public sealed partial class HomeView : UserControl
         HeroThumbnails.Children.Clear();
         _thumbBorders.Clear();
 
+        if (ViewModel.HeroItems.Count <= 1)
+        {
+            HeroThumbnails.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        HeroThumbnails.Visibility = Visibility.Visible;
         int index = 0;
         foreach (var book in ViewModel.HeroItems)
         {
@@ -111,7 +118,7 @@ public sealed partial class HomeView : UserControl
         }
 
         UpdateThumbHighlight();
-        if (_isLoaded) _heroTimer?.Start();
+        if (_isLoaded && ViewModel.HeroItems.Count > 1) _heroTimer?.Start();
     }
 
     private void UpdateThumbHighlight()

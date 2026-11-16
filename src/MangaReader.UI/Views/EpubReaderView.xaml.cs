@@ -4,6 +4,7 @@ using MangaReader.Domain.Models;
 using MangaReader.UI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.Web.WebView2.Core;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -280,6 +281,35 @@ public sealed partial class EpubReaderView : UserControl
     private void OnCloseClicked(object sender, RoutedEventArgs e)
     {
         _ = ViewModel.CloseAsync();
+    }
+
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Right:
+            case Windows.System.VirtualKey.PageDown:
+            case Windows.System.VirtualKey.Space:
+            case Windows.System.VirtualKey.GamepadDPadRight:
+            case Windows.System.VirtualKey.GamepadRightShoulder:
+                _ = ViewModel.NextChapterAsync();
+                e.Handled = true;
+                break;
+
+            case Windows.System.VirtualKey.Left:
+            case Windows.System.VirtualKey.PageUp:
+            case Windows.System.VirtualKey.GamepadDPadLeft:
+            case Windows.System.VirtualKey.GamepadLeftShoulder:
+                _ = ViewModel.PreviousChapterAsync();
+                e.Handled = true;
+                break;
+
+            case Windows.System.VirtualKey.Escape:
+            case Windows.System.VirtualKey.GamepadB:
+                _ = ViewModel.CloseAsync();
+                e.Handled = true;
+                break;
+        }
     }
 
     private void OnSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)

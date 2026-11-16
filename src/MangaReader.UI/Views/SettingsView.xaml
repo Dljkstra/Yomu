@@ -244,13 +244,30 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Sección 7: Mantenimiento y Reinicio de la Biblioteca -->
+            <!-- Sección 7: Mantenimiento y Optimización de la Biblioteca -->
             <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                   BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="12">
-                    <TextBlock x:Name="SettingsMaintenanceHeader" Text="Mantenimiento y Reinicio" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock x:Name="SettingsMaintenanceDesc" Text="Si escaneaste por error una carpeta con demasiados archivos (como Descargas) o deseas comenzar de cero, puedes restablecer la biblioteca y portadas locales por completo."
+                    <TextBlock x:Name="SettingsMaintenanceHeader" Text="Mantenimiento y Optimización" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsMaintenanceDesc" Text="Optimiza el rendimiento de la biblioteca compactando la base de datos SQLite y liberando archivos de portadas huérfanas."
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Click="OnOptimizeLibraryClicked" IsEnabled="{x:Bind ViewModel.IsOptimizing, Mode=OneWay, Converter={StaticResource InvertBoolConverter}}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE90F;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock x:Name="SettingsOptimizeBtnText" Text="Optimizar biblioteca y portadas" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <ProgressRing IsActive="{x:Bind ViewModel.IsOptimizing, Mode=OneWay}" Width="20" Height="20" />
+                        <TextBlock Text="{x:Bind ViewModel.OptimizationStatus, Mode=OneWay}" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                    </StackPanel>
+
+                    <MenuFlyoutSeparator />
+
+                    <TextBlock x:Name="SettingsResetDesc" Text="Si escaneaste por error una carpeta con demasiados archivos o deseas comenzar de cero, puedes restablecer la biblioteca local por completo."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
 
                     <Button Background="#d83b01" Foreground="White" Click="OnResetDatabaseClicked">
                         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -258,6 +275,31 @@
                             <TextBlock x:Name="SettingsResetDbBtnText" Text="Reiniciar base de datos de la biblioteca" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 8: Actualizaciones y Versión -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsUpdatesHeader" Text="Acerca de Yomu y Actualizaciones" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsUpdatesDesc" Text="Yomu - Lector Profesional de Manga, Cómics y Libros (v1.0.0). Aplicación nativa de código abierto y enfocada en privacidad."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Click="OnCheckUpdatesClicked" IsEnabled="{x:Bind ViewModel.IsCheckingUpdates, Mode=OneWay, Converter={StaticResource InvertBoolConverter}}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE895;" FontSize="13" />
+                                <TextBlock x:Name="SettingsCheckUpdatesBtnText" Text="Buscar actualizaciones" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <ProgressRing IsActive="{x:Bind ViewModel.IsCheckingUpdates, Mode=OneWay}" Width="20" Height="20" />
+                        <TextBlock Text="{x:Bind ViewModel.UpdateStatusText, Mode=OneWay}" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                        <HyperlinkButton x:Name="BtnDownloadUpdate" Content="Descargar actualización"
+                                         Visibility="{x:Bind ViewModel.UpdateUrl, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}"
+                                         NavigateUri="{x:Bind ViewModel.UpdateUrl, Mode=OneWay}" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </StackPanel>

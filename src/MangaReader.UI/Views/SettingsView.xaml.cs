@@ -90,9 +90,16 @@ public sealed partial class SettingsView : UserControl
         if (SettingsWinIntegrationDesc != null) SettingsWinIntegrationDesc.Text = isEs ? "Registra Yomu en Windows para que puedas hacer clic derecho en cualquier cómic, manga o libro y abrirlo directamente desde el Explorador de Archivos sin permisos de administrador." : "Register Yomu in Windows so you can right-click any comic, manga, or book and open it directly from File Explorer without administrator privileges.";
         if (SettingsWinIntegrationBtnText != null) SettingsWinIntegrationBtnText.Text = isEs ? "Vincular con 'Abrir con...' de Windows" : "Link with Windows 'Open with...'";
 
-        if (SettingsMaintenanceHeader != null) SettingsMaintenanceHeader.Text = isEs ? "Mantenimiento y Reinicio" : "Maintenance & Reset";
-        if (SettingsMaintenanceDesc != null) SettingsMaintenanceDesc.Text = isEs ? "Si escaneaste por error una carpeta con demasiados archivos (como Descargas) o deseas comenzar de cero, puedes restablecer la biblioteca y portadas locales por completo." : "If you accidentally scanned a folder with too many files or wish to start fresh, you can completely reset the local library and covers.";
+        if (SettingsMaintenanceHeader != null) SettingsMaintenanceHeader.Text = isEs ? "Mantenimiento y Optimización" : "Maintenance & Optimization";
+        if (SettingsMaintenanceDesc != null) SettingsMaintenanceDesc.Text = isEs ? "Optimiza el rendimiento de la biblioteca compactando la base de datos SQLite y liberando archivos de portadas huérfanas." : "Optimize library performance by compacting SQLite database and freeing orphaned cover files.";
+        if (SettingsOptimizeBtnText != null) SettingsOptimizeBtnText.Text = isEs ? "Optimizar biblioteca y portadas" : "Optimize library & covers";
+        if (SettingsResetDesc != null) SettingsResetDesc.Text = isEs ? "Si escaneaste por error una carpeta con demasiados archivos o deseas comenzar de cero, puedes restablecer la biblioteca local por completo." : "If you accidentally scanned a folder with too many files or wish to start fresh, you can completely reset the local library.";
         if (SettingsResetDbBtnText != null) SettingsResetDbBtnText.Text = isEs ? "Reiniciar base de datos de la biblioteca" : "Reset library database";
+
+        if (SettingsUpdatesHeader != null) SettingsUpdatesHeader.Text = isEs ? "Acerca de Yomu y Actualizaciones" : "About Yomu & Updates";
+        if (SettingsUpdatesDesc != null) SettingsUpdatesDesc.Text = isEs ? "Yomu - Lector Profesional de Manga, Cómics y Libros (v1.0.0). Aplicación nativa de código abierto y enfocada en privacidad." : "Yomu - Professional Manga, Comics & Book Reader (v1.0.0). Native open-source application focused on privacy.";
+        if (SettingsCheckUpdatesBtnText != null) SettingsCheckUpdatesBtnText.Text = isEs ? "Buscar actualizaciones" : "Check for updates";
+        if (BtnDownloadUpdate != null) BtnDownloadUpdate.Content = isEs ? "Descargar actualización" : "Download update";
         Bindings.Update();
     }
 
@@ -242,5 +249,15 @@ public sealed partial class SettingsView : UserControl
             };
             await successDialog.ShowAsync();
         }
+    }
+
+    private void OnOptimizeLibraryClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.OptimizeLibraryCommand.ExecuteAsync(null);
+    }
+
+    private void OnCheckUpdatesClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.CheckUpdatesCommand.ExecuteAsync(null);
     }
 }

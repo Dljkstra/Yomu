@@ -44,6 +44,21 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasHiddenBooks = false;
 
+    [ObservableProperty]
+    private bool _isOptimizing = false;
+
+    [ObservableProperty]
+    private string _optimizationStatus = string.Empty;
+
+    [ObservableProperty]
+    private bool _isCheckingUpdates = false;
+
+    [ObservableProperty]
+    private string _updateStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string? _updateUrl = null;
+
     public ObservableCollection<WatchedFolder> WatchedFolders { get; } = new();
     public ObservableCollection<ExcludedPattern> ExcludedPatterns { get; } = new();
     public ObservableCollection<Book> HiddenBooks { get; } = new();
@@ -257,6 +272,62 @@ public partial class SettingsViewModel : ObservableObject
     public bool RegisterWindowsIntegration()
     {
         return MangaReader.Infrastructure.Services.WindowsIntegrationService.RegisterFileAssociations();
+    }
+
+    [RelayCommand]
+    public async Task OptimizeLibraryAsync()
+    {
+        IsOptimizing = true;
+        OptimizationStatus = AppServices.Loc.IsSpanish ? "Optimizando base de datos y limpiando portadas..." : "Optimizing database and cleaning covers...";
+        try
+        {
+            int freed = await _bookRepository.OptimizeLibraryAsync(DataPaths.CoversPath);
+            OptimizationStatus = AppServices.Loc.IsSpanish
+                ? $"Optimización completada. Base de datos compactada y {freed} portadas huérfanas liberadas."
+                : $"Optimization completed. Database compacted and {freed} orphaned covers cleaned up.";
+        }
+        catch (Exception ex)
+        {
+            OptimizationStatus = (AppServices.Loc.IsSpanish ? "Error al optimizar: " : "Optimization error: ") + ex.Message;
+        }
+        finally
+        {
+            IsOptimizing = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task CheckUpdatesAsync()
+    {
+        IsCheckingUpdates = true;
+        UpdateStatusText = AppServices.Loc.IsSpanish ? "Comprobando actualizaciones..." : "Checking for updates...";
+        UpdateUrl = null;
+
+        try
+        {
+            var res = await UpdateCheckService.CheckForUpdatesAsync();
+            if (res.HasUpdate)
+            {
+                UpdateStatusText = AppServices.Loc.IsSpanish
+                    ? $"¡Nueva versión disponible: v{res.LatestVersion}!"
+                    : $"New version available: v{res.LatestVersion}!";
+                UpdateUrl = res.ReleaseUrl;
+            }
+            else
+            {
+                UpdateStatusText = AppServices.Loc.IsSpanish
+                    ? $"Estás al día (v{UpdateCheckService.CurrentVersion})."
+                    : $"You're up to date (v{UpdateCheckService.CurrentVersion}).";
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText = (AppServices.Loc.IsSpanish ? "Error al comprobar: " : "Check error: ") + ex.Message;
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+        }
     }
 
     public async Task ResetDatabaseAsync()

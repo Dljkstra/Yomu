@@ -14,6 +14,7 @@
 
                 <!-- ==================== CARRUSEL DINÁMICO (HERO SLIDER) ==================== -->
                 <Grid x:Name="HeroRoot" Height="360" CornerRadius="16"
+                      Visibility="{x:Bind ViewModel.HeroItems.Count, Mode=OneWay, Converter={StaticResource CountToVisibility}}"
                       PointerEntered="OnHeroPointerEntered" PointerExited="OnHeroPointerExited">
                     <FlipView x:Name="HeroFlip"
                               ItemsSource="{x:Bind ViewModel.HeroItems, Mode=OneWay}"

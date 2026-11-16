@@ -219,6 +219,9 @@ public sealed partial class MangaReaderView : UserControl
         {
             case VirtualKey.Left:
             case VirtualKey.A:
+            case VirtualKey.GamepadDPadLeft:
+            case VirtualKey.GamepadLeftShoulder:
+            case VirtualKey.GamepadLeftTrigger:
                 if (rtl) _ = ViewModel.NextPageAsync(); else _ = ViewModel.PreviousPageAsync();
                 e.Handled = true;
                 break;
@@ -227,6 +230,10 @@ public sealed partial class MangaReaderView : UserControl
             case VirtualKey.D:
             case VirtualKey.Space:
             case VirtualKey.PageDown:
+            case VirtualKey.GamepadDPadRight:
+            case VirtualKey.GamepadRightShoulder:
+            case VirtualKey.GamepadRightTrigger:
+            case VirtualKey.GamepadA:
                 if (rtl) _ = ViewModel.PreviousPageAsync(); else _ = ViewModel.NextPageAsync();
                 e.Handled = true;
                 break;
@@ -243,6 +250,12 @@ public sealed partial class MangaReaderView : UserControl
 
             case VirtualKey.End:
                 _ = ViewModel.GoToLastPageAsync();
+                e.Handled = true;
+                break;
+
+            case VirtualKey.GamepadB:
+            case VirtualKey.Escape:
+                _ = ViewModel.CloseAsync();
                 e.Handled = true;
                 break;
 
@@ -280,11 +293,6 @@ public sealed partial class MangaReaderView : UserControl
             case VirtualKey.F:
             case VirtualKey.F11:
                 ViewModel.ToggleFullScreen();
-                e.Handled = true;
-                break;
-
-            case VirtualKey.Escape:
-                _ = ViewModel.CloseAsync();
                 e.Handled = true;
                 break;
         }
