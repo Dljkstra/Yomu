@@ -253,7 +253,7 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
 
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Button Click="OnOptimizeLibraryClicked" IsEnabled="{x:Bind ViewModel.IsOptimizing, Mode=OneWay, Converter={StaticResource InvertBoolConverter}}">
+                        <Button Click="OnOptimizeLibraryClicked" IsEnabled="{x:Bind ViewModel.IsOptimizing, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE90F;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                 <TextBlock x:Name="SettingsOptimizeBtnText" Text="Optimizar biblioteca y portadas" FontWeight="SemiBold" />
@@ -287,7 +287,7 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
 
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Button Click="OnCheckUpdatesClicked" IsEnabled="{x:Bind ViewModel.IsCheckingUpdates, Mode=OneWay, Converter={StaticResource InvertBoolConverter}}">
+                        <Button Click="OnCheckUpdatesClicked" IsEnabled="{x:Bind ViewModel.IsCheckingUpdates, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE895;" FontSize="13" />
                                 <TextBlock x:Name="SettingsCheckUpdatesBtnText" Text="Buscar actualizaciones" FontWeight="SemiBold" />

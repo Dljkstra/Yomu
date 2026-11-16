@@ -34,6 +34,14 @@ public partial class App : Application
 
     public App()
     {
+        try
+        {
+            string webViewFolder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MangaEpubReader", "WebView2");
+            System.IO.Directory.CreateDirectory(webViewFolder);
+            Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", webViewFolder);
+        }
+        catch { }
+
         LogBoot("App constructor start");
         InitializeComponent();
         LogBoot("App InitializeComponent finished");

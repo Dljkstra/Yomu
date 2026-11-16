@@ -24,7 +24,6 @@ public sealed partial class EpubReaderView : UserControl
         InitializeComponent();
         ViewModel = new EpubReaderViewModel();
         WireViewModel();
-        Loaded += OnLoaded;
         Loaded += (s, e) => ApplyLocalization();
         Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
     }
@@ -34,7 +33,6 @@ public sealed partial class EpubReaderView : UserControl
         InitializeComponent();
         ViewModel = viewModel;
         WireViewModel();
-        Loaded += OnLoaded;
         Loaded += (s, e) => ApplyLocalization();
         Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
     }
@@ -96,15 +94,18 @@ public sealed partial class EpubReaderView : UserControl
         NoteFlyout.Closed += (s, e) => ViewModel.OnNoteEditorClosed();
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private async Task EnsureWebViewInitializedAsync()
     {
+        if (_isWebViewReady && EpubWebView.CoreWebView2 != null) return;
         try
         {
             await EpubWebView.EnsureCoreWebView2Async();
             var core = EpubWebView.CoreWebView2;
             if (core != null)
             {
+                core.WebMessageReceived -= OnWebMessageReceived;
                 core.WebMessageReceived += OnWebMessageReceived;
+                EpubWebView.NavigationCompleted -= OnNavigationCompleted;
                 EpubWebView.NavigationCompleted += OnNavigationCompleted;
             }
             _isWebViewReady = true;
@@ -117,22 +118,24 @@ public sealed partial class EpubReaderView : UserControl
         }
         catch
         {
-            // Fallback si WebView2 runtime aún se está inicializando
+            // Fallback si WebView2 runtime aún no está disponible
         }
     }
 
-    private void UpdateHtmlContent(string html)
+    private async void UpdateHtmlContent(string html)
     {
         // Inyectar el chrome de anotaciones (CSS + JS) en el documento del motor.
         string withChrome = InjectReaderChrome(html);
+        _pendingHtml = withChrome;
 
         if (_isWebViewReady && EpubWebView.CoreWebView2 != null)
         {
-            EpubWebView.NavigateToString(withChrome);
+            EpubWebView.NavigateToString(_pendingHtml);
+            _pendingHtml = null;
         }
         else
         {
-            _pendingHtml = withChrome;
+            await EnsureWebViewInitializedAsync();
         }
     }
 

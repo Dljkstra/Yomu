@@ -58,6 +58,7 @@
             <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" xmlns:converters="using:MangaReader.UI.Common" />
             <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" xmlns:converters="using:MangaReader.UI.Common" />
             <converters:InverseBoolConverter x:Key="InverseBoolConverter" xmlns:converters="using:MangaReader.UI.Common" />
+            <converters:InverseBoolConverter x:Key="InvertBoolConverter" xmlns:converters="using:MangaReader.UI.Common" />
             <converters:BoolToPauseTextConverter x:Key="BoolToPauseTextConverter" xmlns:converters="using:MangaReader.UI.Common" />
             <converters:PathToImageSourceConverter x:Key="PathToImageSourceConverter" xmlns:converters="using:MangaReader.UI.Common" />
             <converters:LastReadToRelativeConverter x:Key="LastReadToRelative" xmlns:converters="using:MangaReader.UI.Common" />

@@ -200,8 +200,12 @@ public partial class HomeViewModel : ObservableObject
 
     private static void Replace(ObservableCollection<Book> target, IEnumerable<Book> source)
     {
+        var list = source.ToList();
+        if (target.Count == list.Count && target.Select(b => b.Id).SequenceEqual(list.Select(b => b.Id)))
+            return;
+
         target.Clear();
-        foreach (var item in source)
+        foreach (var item in list)
         {
             target.Add(item);
         }
