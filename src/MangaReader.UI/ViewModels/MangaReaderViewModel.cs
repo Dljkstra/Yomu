@@ -1,0 +1,578 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using System.Collections.ObjectModel;
+using MangaReader.Domain.Interfaces;
+using MangaReader.Domain.Models;
+using MangaReader.UI.Services;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage.Streams;
+
+namespace MangaReader.UI.ViewModels;
+
+public partial class MangaReaderViewModel : ObservableObject
+{
+    private const double SpreadAspectRatioThreshold = 1.15;
+
+    private readonly IBookRepository _bookRepository;
+    private IMangaReaderEngine? _engine;
+    private Book? _currentBook;
+
+    // Cancelación de renderizados: al pasar páginas rápido se descarta el render obsoleto
+    private CancellationTokenSource? _renderCts;
+    private CancellationTokenSource? _preloadCts;
+    // Guardado de progreso con debounce: evita una escritura SQLite por cada página pasada
+    private CancellationTokenSource? _saveDebounceCts;
+    // Indexado OCR en segundo plano (optimista, cancelable al cerrar)
+    private CancellationTokenSource? _ocrCts;
+
+    [ObservableProperty]
+    private int _currentPage = 1;
+
+    [ObservableProperty]
+    private int _totalPages = 1;
+
+    [ObservableProperty]
+    private string _title = string.Empty;
+
+    [ObservableProperty]
+    private ReadingDirection _direction = ReadingDirection.RightToLeft;
+
+    [ObservableProperty]
+    private ReaderViewMode _viewMode = ReaderViewMode.SinglePage;
+
+    [ObservableProperty]
+    private bool _isHudVisible = true;
+
+    [ObservableProperty]
+    private bool _isFullScreen = false;
+
+    [ObservableProperty]
+    private BitmapImage? _primaryImage;
+
+    [ObservableProperty]
+    private BitmapImage? _secondaryImage;
+
+    [ObservableProperty]
+    private bool _showSecondaryImage = false;
+
+    // Imágenes ya asignadas al orden físico izquierda/derecha según la dirección de lectura
+    [ObservableProperty]
+    private BitmapImage? _leftImage;
+
+    [ObservableProperty]
+    private BitmapImage? _rightImage;
+
+    [ObservableProperty]
+    private double _zoomFactor = 1.0;
+
+    [ObservableProperty]
+    private bool _isLoading = false;
+
+    // Búsqueda de contenido OCR dentro del libro abierto
+    [ObservableProperty]
+    private string _inBookQuery = string.Empty;
+
+    [ObservableProperty]
+    private ObservableCollection<PageTextHit> _searchHits = new();
+
+    [ObservableProperty]
+    private bool _isIndexing = false;
+
+    [ObservableProperty]
+    private string _indexStatus = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasSearched = false;
+
+    [ObservableProperty]
+    private bool _isSearchOpen = false;
+
+    public bool IsVerticalMode => Direction == ReadingDirection.Vertical;
+
+    public bool ShowSingleImage => !ShowSecondaryImage && !IsVerticalMode;
+
+    public bool ShowPairImages => ShowSecondaryImage && !IsVerticalMode;
+
+    public string DirectionLabel
+    {
+        get
+        {
+            bool isEs = AppServices.Loc.IsSpanish;
+            return Direction switch
+            {
+                ReadingDirection.RightToLeft => "RTL (Manga)",
+                ReadingDirection.LeftToRight => isEs ? "LTR (Occidental)" : "LTR (Western)",
+                _ => "Vertical (Webtoon)"
+            };
+        }
+    }
+
+    public string ViewModeLabel
+    {
+        get
+        {
+            bool isEs = AppServices.Loc.IsSpanish;
+            return ViewMode == ReaderViewMode.DoublePage 
+                ? (isEs ? "2 Págs" : "2 Pages") 
+                : (isEs ? "1 Pág" : "1 Page");
+        }
+    }
+
+    /// <summary>OCR disponible en el sistema: si es false, la búsqueda de contenido se oculta.</summary>
+    public bool OcrAvailable => AppServices.PageTextIndex.IsAvailable;
+
+    public event Action? OnCloseRequested;
+    public event Action<bool>? OnFullScreenToggleRequested;
+
+    public MangaReaderViewModel()
+    {
+        _bookRepository = AppServices.BookRepository;
+        AppServices.Loc.LanguageChanged += () =>
+        {
+            OnPropertyChanged(nameof(DirectionLabel));
+            OnPropertyChanged(nameof(ViewModeLabel));
+        };
+    }
+
+    public async Task OpenBookAsync(Book book, int? jumpToPage = null)
+    {
+        _currentBook = book;
+        Title = book.Title;
+        Direction = book.ReadingDirection;
+        ViewMode = book.ViewMode;
+
+        _renderCts?.Cancel();
+        _preloadCts?.Cancel();
+        _ocrCts?.Cancel();
+        _ocrCts = new CancellationTokenSource();
+        IsLoading = true;
+
+        // Nuevo libro: se limpia la búsqueda anterior
+        InBookQuery = string.Empty;
+        SearchHits = new ObservableCollection<PageTextHit>();
+        HasSearched = false;
+        IsIndexing = false;
+        IndexStatus = string.Empty;
+        IsSearchOpen = false;
+
+        _engine?.Dispose();
+        _engine = AppServices.CreateMangaEngine(book.FilePath);
+
+        bool loaded;
+        try
+        {
+            loaded = await _engine.LoadAsync(book.FilePath);
+        }
+        catch
+        {
+            loaded = false;
+        }
+
+        if (!loaded)
+        {
+            IsLoading = false;
+            return;
+        }
+
+        TotalPages = Math.Max(1, _engine.TotalPages);
+        CurrentPage = jumpToPage.HasValue
+            ? Math.Clamp(jumpToPage.Value, 1, TotalPages)
+            : Math.Clamp(book.CurrentPage, 1, TotalPages);
+        book.TotalPages = _engine.TotalPages;
+
+        await RenderCurrentPageAsync();
+    }
+
+    private int PageStep => ViewMode == ReaderViewMode.DoublePage && !IsVerticalMode ? 2 : 1;
+
+    [RelayCommand]
+    public async Task NextPageAsync()
+    {
+        if (_engine == null) return;
+
+        int step = PageStep;
+        int target = Math.Min(CurrentPage + step, TotalPages);
+        if (target == CurrentPage) return;
+
+        CurrentPage = target;
+        await RenderCurrentPageAsync();
+        ScheduleProgressSave();
+    }
+
+    [RelayCommand]
+    public async Task PreviousPageAsync()
+    {
+        if (_engine == null) return;
+
+        int step = PageStep;
+        int target = Math.Max(CurrentPage - step, 1);
+        if (target == CurrentPage) return;
+
+        CurrentPage = target;
+        await RenderCurrentPageAsync();
+        ScheduleProgressSave();
+    }
+
+    [RelayCommand]
+    public async Task GoToPageAsync(int page)
+    {
+        if (_engine == null) return;
+
+        int target = Math.Clamp(page, 1, TotalPages);
+        CurrentPage = target;
+        await RenderCurrentPageAsync();
+        ScheduleProgressSave();
+    }
+
+    [RelayCommand]
+    public Task GoToFirstPageAsync() => GoToPageAsync(1);
+
+    [RelayCommand]
+    public Task GoToLastPageAsync() => GoToPageAsync(TotalPages);
+
+    partial void OnDirectionChanged(ReadingDirection value)
+    {
+        OnPropertyChanged(nameof(IsVerticalMode));
+        OnPropertyChanged(nameof(DirectionLabel));
+        UpdateSideImages();
+    }
+
+    partial void OnViewModeChanged(ReaderViewMode value)
+    {
+        OnPropertyChanged(nameof(ViewModeLabel));
+    }
+
+    partial void OnPrimaryImageChanged(BitmapImage? value) => UpdateSideImages();
+    partial void OnSecondaryImageChanged(BitmapImage? value) => UpdateSideImages();
+    partial void OnShowSecondaryImageChanged(bool value) => UpdateSideImages();
+
+    [RelayCommand]
+    public void ToggleDirection()
+    {
+        Direction = Direction switch
+        {
+            ReadingDirection.RightToLeft => ReadingDirection.LeftToRight,
+            ReadingDirection.LeftToRight => ReadingDirection.Vertical,
+            _ => ReadingDirection.RightToLeft
+        };
+
+        if (_currentBook != null)
+        {
+            _currentBook.ReadingDirection = Direction;
+            _ = _bookRepository.UpdateAsync(_currentBook);
+        }
+
+        _ = RenderCurrentPageAsync();
+    }
+
+    [RelayCommand]
+    public async Task ToggleViewModeAsync()
+    {
+        ViewMode = ViewMode == ReaderViewMode.SinglePage
+            ? ReaderViewMode.DoublePage
+            : ReaderViewMode.SinglePage;
+
+        if (_currentBook != null)
+        {
+            _currentBook.ViewMode = ViewMode;
+            _ = _bookRepository.UpdateAsync(_currentBook);
+        }
+
+        await RenderCurrentPageAsync();
+    }
+
+    [RelayCommand]
+    public void ZoomIn() => ZoomFactor = Math.Clamp(ZoomFactor * 1.25, 1.0, 5.0);
+
+    [RelayCommand]
+    public void ZoomOut() => ZoomFactor = Math.Clamp(ZoomFactor / 1.25, 1.0, 5.0);
+
+    [RelayCommand]
+    public void ResetZoom() => ZoomFactor = 1.0;
+
+    [RelayCommand]
+    public void ToggleHud()
+    {
+        IsHudVisible = !IsHudVisible;
+    }
+
+    [RelayCommand]
+    public void ToggleFullScreen()
+    {
+        IsFullScreen = !IsFullScreen;
+        OnFullScreenToggleRequested?.Invoke(IsFullScreen);
+    }
+
+    [RelayCommand]
+    public async Task CloseAsync()
+    {
+        _renderCts?.Cancel();
+        _preloadCts?.Cancel();
+        _ocrCts?.Cancel();
+        await FlushProgressAsync();
+        _engine?.Dispose();
+        _engine = null;
+        OnCloseRequested?.Invoke();
+    }
+
+    private async Task RenderCurrentPageAsync()
+    {
+        if (_engine == null) return;
+
+        // Descarta el render anterior si el usuario sigue pasando páginas
+        _renderCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _renderCts = cts;
+        var token = cts.Token;
+
+        IsLoading = PrimaryImage == null;
+
+        try
+        {
+            bool wantsPair = ViewMode == ReaderViewMode.DoublePage && !IsVerticalMode
+                             && CurrentPage < TotalPages;
+
+            var primaryTask = LoadBitmapAsync(CurrentPage, token);
+            var secondaryTask = wantsPair ? LoadBitmapAsync(CurrentPage + 1, token) : Task.FromResult<BitmapImage?>(null);
+
+            // Carga en paralelo de ambas páginas: mitad de latencia en modo doble
+            await Task.WhenAll(primaryTask, secondaryTask);
+
+            if (token.IsCancellationRequested) return;
+
+            var primary = primaryTask.Result;
+            var secondary = secondaryTask.Result;
+
+            // Detección de doble pliego (spread): si alguna imagen es panorámica, no se empareja
+            bool showPair = secondary != null
+                            && !IsSpread(primary)
+                            && !IsSpread(secondary);
+
+            PrimaryImage = primary;
+            SecondaryImage = showPair ? secondary : null;
+            ShowSecondaryImage = showPair;
+            IsLoading = false;
+
+            // Precarga optimista de las páginas adyacentes en el motor
+            StartPreloading();
+
+            // Indexado OCR de la página visible (segundo plano, optimista)
+            ScheduleOcrIndexing();
+        }
+        catch (OperationCanceledException)
+        {
+            // Render descartado por uno más nuevo
+        }
+        catch
+        {
+            IsLoading = false;
+        }
+    }
+
+    private static bool IsSpread(BitmapImage? bitmap)
+    {
+        if (bitmap == null || bitmap.PixelHeight == 0) return false;
+        return (double)bitmap.PixelWidth / bitmap.PixelHeight >= SpreadAspectRatioThreshold;
+    }
+
+    private void StartPreloading()
+    {
+        if (_engine == null) return;
+
+        _preloadCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _preloadCts = cts;
+        var token = cts.Token;
+        var engine = _engine;
+        int forward = CurrentPage + PageStep;
+
+        _ = Task.Run(async () =>
+        {
+            foreach (int page in new[] { forward, forward + 1, CurrentPage - 1 })
+            {
+                if (token.IsCancellationRequested) return;
+                await engine.PreloadAsync(page, token);
+            }
+        }, token);
+    }
+
+    private void ScheduleOcrIndexing()
+    {
+        if (_engine == null || _currentBook == null) return;
+        var index = AppServices.PageTextIndex;
+        if (!index.IsAvailable) return;
+
+        var engine = _engine;
+        string bookId = _currentBook.Id;
+        int page = CurrentPage;
+        var token = _ocrCts?.Token ?? CancellationToken.None;
+
+        _ = Task.Run(async () =>
+        {
+            try { await index.IndexPageAsync(engine, bookId, page, token); }
+            catch { /* el indexado es optimista: nunca interrumpe la lectura */ }
+        }, token);
+    }
+
+    [RelayCommand]
+    private async Task SearchBookAsync()
+    {
+        if (_currentBook == null) return;
+        string q = InBookQuery?.Trim() ?? string.Empty;
+        if (q.Length < 2)
+        {
+            SearchHits = new ObservableCollection<PageTextHit>();
+            HasSearched = false;
+            return;
+        }
+
+        var hits = await AppServices.PageTextRepository.SearchInBookAsync(_currentBook.Id, q);
+        SearchHits = new ObservableCollection<PageTextHit>(hits);
+        HasSearched = true;
+    }
+
+    partial void OnInBookQueryChanged(string value)
+    {
+        // Búsqueda automática al escribir (con umbrales para no saturar).
+        if (!string.IsNullOrWhiteSpace(value) && value.Trim().Length >= 2)
+        {
+            _ = SearchBookAsync();
+        }
+    }
+
+    [RelayCommand]
+    public void ClearSearch()
+    {
+        InBookQuery = string.Empty;
+        SearchHits = new ObservableCollection<PageTextHit>();
+        HasSearched = false;
+    }
+
+    [RelayCommand]
+    private async Task IndexWholeBookAsync()
+    {
+        if (_engine == null || _currentBook == null || IsIndexing) return;
+        if (!AppServices.PageTextIndex.IsAvailable) return;
+
+        IsIndexing = true;
+        IndexStatus = "Indexando…";
+        var progress = new Progress<IndexProgress>(p =>
+            IndexStatus = $"Indexando… {p.Done}/{p.Total}");
+        var token = _ocrCts?.Token ?? CancellationToken.None;
+        var engine = _engine;
+        string bookId = _currentBook.Id;
+        int total = TotalPages;
+
+        try
+        {
+            await AppServices.PageTextIndex.IndexBookAsync(engine, bookId, total, progress, token);
+            IndexStatus = "Indexación completa";
+            // Refresca la búsqueda si hay consulta activa para incluir las páginas nuevas.
+            if (HasSearched) await SearchBookAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            IndexStatus = "Indexación cancelada";
+        }
+        catch
+        {
+            IndexStatus = "Error al indexar";
+        }
+        finally
+        {
+            IsIndexing = false;
+        }
+    }
+
+    [RelayCommand]
+    private Task GoToHitAsync(PageTextHit? hit)
+        => hit is null ? Task.CompletedTask : GoToPageAsync(hit.PageIndex);
+
+    private void UpdateSideImages()
+    {
+        OnPropertyChanged(nameof(ShowSingleImage));
+        OnPropertyChanged(nameof(ShowPairImages));
+
+        if (ShowSecondaryImage && SecondaryImage != null)
+        {
+            if (Direction == ReadingDirection.RightToLeft)
+            {
+                // Manga: la página actual va a la derecha y la siguiente a la izquierda
+                LeftImage = SecondaryImage;
+                RightImage = PrimaryImage;
+            }
+            else
+            {
+                LeftImage = PrimaryImage;
+                RightImage = SecondaryImage;
+            }
+        }
+        else
+        {
+            LeftImage = PrimaryImage;
+            RightImage = null;
+        }
+    }
+
+    private async Task<BitmapImage?> LoadBitmapAsync(int pageIndex, CancellationToken token)
+    {
+        if (_engine == null) return null;
+        var bytes = await _engine.GetPageBytesAsync(pageIndex, token);
+        if (bytes == null || bytes.Length == 0) return null;
+
+        var bitmap = new BitmapImage();
+        using var stream = new InMemoryRandomAccessStream();
+        using (var writer = new DataWriter(stream))
+        {
+            writer.WriteBytes(bytes);
+            await writer.StoreAsync();
+            await writer.FlushAsync();
+            writer.DetachStream();
+        }
+        stream.Seek(0);
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
+    }
+
+    private void ScheduleProgressSave()
+    {
+        _saveDebounceCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _saveDebounceCts = cts;
+        _ = DebouncedSaveAsync(cts.Token);
+    }
+
+    private async Task DebouncedSaveAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(1500, token);
+            if (!token.IsCancellationRequested)
+            {
+                await SaveProgressAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // El siguiente guardado o el cierre hará el flush
+        }
+    }
+
+    private async Task FlushProgressAsync()
+    {
+        _saveDebounceCts?.Cancel();
+        await SaveProgressAsync();
+    }
+
+    private async Task SaveProgressAsync()
+    {
+        if (_currentBook == null || TotalPages <= 0) return;
+
+        double progress = ((double)CurrentPage / TotalPages) * 100.0;
+        _currentBook.CurrentPage = CurrentPage;
+        _currentBook.TotalPages = TotalPages;
+        _currentBook.ReadingPosition = progress;
+
+        await _bookRepository.UpdateProgressAsync(_currentBook.Id, CurrentPage, TotalPages, progress);
+    }
+}

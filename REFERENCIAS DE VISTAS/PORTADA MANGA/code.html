@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"error":"#ffb4ab","surface-container-highest":"#333539","surface-variant":"#333539","surface":"#111317","error-container":"#93000a","on-secondary":"#4d2600","secondary":"#ffb77d","on-secondary-fixed-variant":"#6e3900","surface-container":"#1e2024","tertiary-container":"#6760fd","primary":"#a3c9ff","on-secondary-fixed":"#2f1500","on-error":"#690005","on-primary":"#00315c","surface-container-high":"#282a2e","tertiary-fixed-dim":"#c3c0ff","tertiary":"#c3c0ff","primary-container":"#0078d4","surface-container-lowest":"#0c0e12","on-surface":"#e2e2e8","inverse-surface":"#e2e2e8","on-primary-fixed-variant":"#004883","outline":"#8a919e","on-tertiary":"#1d00a5","on-primary-fixed":"#001c39","on-tertiary-fixed":"#0f0069","surface-dim":"#111317","surface-tint":"#a3c9ff","inverse-primary":"#0060ab","on-surface-variant":"#c0c7d4","secondary-fixed":"#ffdcc3","outline-variant":"#404752","on-tertiary-fixed-variant":"#3323cc","background":"#111317","surface-bright":"#37393e","secondary-container":"#d97707","on-secondary-container":"#432100","secondary-fixed-dim":"#ffb77d","on-background":"#e2e2e8","on-tertiary-container":"#ffffff","tertiary-fixed":"#e2dfff","surface-container-low":"#1a1c20","primary-fixed":"#d3e3ff","primary-fixed-dim":"#a3c9ff","on-primary-container":"#ffffff","on-error-container":"#ffdad6","inverse-on-surface":"#2f3035"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-xl":"2rem","space-sm":"0.5rem","space-md":"0.75rem","gutter":"1rem","space-xs":"0.25rem","space-lg":"1.25rem","margin-compact":"1rem","margin":"1.25rem","gutter-compact":"0.5rem"},"fontFamily":{"body-lg":["Hanken Grotesk"],"caption":["Hanken Grotesk"],"title-md":["Hanken Grotesk"],"label-sm":["Hanken Grotesk"],"title-sm":["Hanken Grotesk"],"headline-sm":["Hanken Grotesk"],"body-sm":["Hanken Grotesk"],"display-lg-mobile":["Hanken Grotesk"],"headline-md":["Hanken Grotesk"],"headline-lg-mobile":["Hanken Grotesk"],"label-md":["Hanken Grotesk"],"headline-lg":["Hanken Grotesk"],"body-md":["Hanken Grotesk"],"display-lg":["Hanken Grotesk"]},"fontSize":{"body-lg":["17px",{"lineHeight":"26px","fontWeight":"400"}],"caption":["10px",{"lineHeight":"14px","fontWeight":"400"}],"title-md":["16px",{"lineHeight":"22px","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.03em","fontWeight":"500"}],"title-sm":["14px",{"lineHeight":"20px","fontWeight":"600"}],"headline-sm":["18px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"600"}],"body-sm":["13px",{"lineHeight":"18px","fontWeight":"400"}],"display-lg-mobile":["30px",{"lineHeight":"38px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-lg-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"500"}],"headline-lg":["28px",{"lineHeight":"36px","letterSpacing":"-0.015em","fontWeight":"600"}],"body-md":["15px",{"lineHeight":"22px","fontWeight":"400"}],"display-lg":["36px",{"lineHeight":"44px","letterSpacing":"-0.02em","fontWeight":"700"}]}}}}</script></head><body class="bg-background font-body-md text-on-surface antialiased select-none"><header class="fixed top-0 left-0 right-0 z-50 h-10 bg-surface-container-lowest/90 backdrop-blur-md flex items-center justify-between select-none"><div class="flex items-center gap-space-sm pl-space-md h-full"><span class="material-symbols-outlined text-primary text-[18px]">menu_book</span><span class="font-label-md text-label-md text-on-surface font-semibold tracking-wide">Stitch Reader</span></div><div class="flex items-center gap-space-md max-w-xl w-full justify-center px-space-sm"><div class="relative flex items-center w-64"><span class="material-symbols-outlined absolute left-2 text-[15px] text-on-surface-variant pointer-events-none">search</span><input class="w-full bg-surface-container-low text-on-surface placeholder-on-surface-variant text-[12px] rounded-lg pl-7 pr-3 py-1 outline-none transition-all" placeholder="Buscar en biblioteca..." type="text"/></div><div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-1 rounded-lg text-on-surface-variant"><span class="material-symbols-outlined text-[14px] text-primary">storage</span><span class="font-caption text-caption">100% Offline (SQLite WAL)</span></div><div class="flex items-center gap-1 bg-surface-container-low px-space-sm py-1 rounded-lg text-on-surface-variant cursor-pointer hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[14px]">contrast</span><span class="font-caption text-caption">Oscuro</span><span class="material-symbols-outlined text-[12px]">expand_more</span></div></div><div class="flex items-center h-full"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center mr-space-md"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><div class="flex items-center h-full"><button aria-label="Minimizar" class="w-11 h-10 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[14px]">minimize</span></button><button aria-label="Maximizar" class="w-11 h-10 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[14px]">check_box_outline_blank</span></button><button aria-label="Cerrar" class="w-11 h-10 flex items-center justify-center text-on-surface-variant hover:bg-error-container hover:text-on-error transition-colors"><span class="material-symbols-outlined text-[16px]">close</span></button></div></div></header><aside class="fixed left-0 top-10 bottom-0 w-64 bg-surface-container-lowest/80 backdrop-blur-xl z-40 flex flex-col justify-between py-space-md"><div class="flex flex-col gap-space-xs px-space-sm"><div class="px-space-md py-1 mb-1"><span class="font-caption text-caption uppercase tracking-wider text-outline">Navegación</span></div><nav class="flex flex-col gap-1" data-active-classes="bg-surface-container-high text-on-surface font-semibold rounded-lg shadow-[inset_3px_0_0_0_#0078d4]"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="biblioteca" href="#"><span class="material-symbols-outlined text-[20px]">grid_view</span><span class="font-body-sm text-body-sm">Biblioteca</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="lector-manga" href="#"><span class="material-symbols-outlined text-[20px]">auto_stories</span><span class="font-body-sm text-body-sm">Lector Manga</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="lector-epub" href="#"><span class="material-symbols-outlined text-[20px]">book_2</span><span class="font-body-sm text-body-sm">Lector EPUB</span></a></nav></div><div class="flex flex-col gap-space-xs px-space-sm pt-space-sm"><div class="h-px w-full bg-surface-container mb-space-xs"></div><nav class="flex flex-col gap-1" data-active-classes="bg-surface-container-high text-on-surface font-semibold rounded-lg shadow-[inset_3px_0_0_0_#0078d4]"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="carpetas-y-escaner" href="#"><span class="material-symbols-outlined text-[20px]">snippet_folder</span><span class="font-body-sm text-body-sm">Carpetas y Escáner</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="ajustes" href="#"><span class="material-symbols-outlined text-[20px]">settings</span><span class="font-body-sm text-body-sm">Ajustes</span></a></nav></div></aside><div class="pl-64 w-full min-h-screen bg-background"><main class="w-full pt-10 min-h-screen"><div class="flex flex-col w-full">
+<!-- Top Hero Spotlight Launcher Showcase -->
+<section class="relative w-full overflow-hidden bg-surface-container-lowest">
+<!-- Atmospheric Ambient Artwork & Gradient Mesh -->
+<div class="absolute inset-0 z-0">
+<div class="w-full h-full bg-cover bg-center opacity-40 scale-105 transform filter blur-sm transition-transform duration-700" data-alt="Cinematic high contrast anime manga key art of Chainsaw Man standing against a neon-lit cyberpunk Tokyo dusk cityscape. Vibrant electrical blue sparks, deep shadows, cinematic rim lighting, atmospheric mist, ultra-detailed key visual wallpaper suited for high-end gaming PC launcher." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBIDdtByuJN_kBcLzQNesb4cpEE8rYOdcIvU96C48J8meWrffLy2I7U9XBkFS87bgo0y2qpHEkInJ7SLw2Dyoe_By0VgfA_qHguMJ9prKkQqT0NEpOuJQiaXTbGbaF1ztkYZCfnyOosUhKZ9BgJCcuTONchCp9DzuWYybn3flsdAvd5JDesLo2fIwy2RG4O4t53g7wTrWbMcBwveR-qnFzWQGoEBKN7AXhKiSqzsqy3RQ4jl6s7tvToSw')">
+</div>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-surface-container-lowest/80 to-transparent"></div>
+<div class="absolute inset-0 bg-gradient-to-r from-background via-background/70 to-transparent"></div>
+</div>
+<!-- Spotlight Content Container -->
+<div class="relative z-10 px-margin pt-space-xl pb-space-lg flex flex-col justify-between min-h-[460px]">
+<!-- Top Badges & System Category Breadcrumb -->
+<div class="flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full bg-primary-container text-on-primary-container font-label-sm text-label-sm tracking-wide shadow-md">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-tint animate-pulse"></span>
+            ÚLTIMA SESIÓN
+          </span>
+<span class="px-space-md py-1 rounded-full bg-surface-container-high/90 text-on-surface font-label-sm text-label-sm backdrop-blur-md">
+            CBZ ARCHIVE
+          </span>
+<span class="px-space-md py-1 rounded-full bg-surface-container-high/90 text-primary font-label-sm text-label-sm backdrop-blur-md">
+            SHONEN MANGA
+          </span>
+<span class="px-space-md py-1 rounded-full bg-surface-container-high/90 text-secondary font-label-sm text-label-sm backdrop-blur-md flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">schedule</span> 14h 28m registradas
+          </span>
+</div>
+<!-- Quick Storage & Launcher Sync Indicator -->
+<div class="hidden lg:flex items-center gap-space-md px-space-md py-1 rounded-lg bg-surface-container/60 backdrop-blur-md text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-[16px]">verified</span>
+            Cache SSD Ultrarrápida
+          </span>
+<span class="text-outline-variant">•</span>
+<span>1.84 GB en Disco</span>
+</div>
+</div>
+<!-- Hero Title & Key Information -->
+<div class="max-w-3xl my-space-md">
+<div class="flex items-center gap-2 mb-space-xs text-primary font-label-md text-label-md uppercase tracking-widest">
+<span class="material-symbols-outlined text-[16px]">auto_stories</span>
+          Tatsuki Fujimoto / Shueisha Digital
+        </div>
+<h1 class="font-display-lg text-display-lg text-on-surface font-bold tracking-tight drop-shadow-md">
+          Chainsaw Man: Parte 2
+        </h1>
+<p class="font-body-md text-body-md text-on-surface-variant line-clamp-2 max-w-2xl mt-space-xs drop-shadow">
+          Capítulo 142: Denji se enfrenta a un dilema moral mientras la Iglesia de Chainsaw Man intensifica sus ataques por toda la metrópoli. Resolución de páginas a doble plana en 4K.
+        </p>
+<!-- Progress Mini Bar inside Hero -->
+<div class="mt-space-md max-w-md bg-surface-container-high/80 rounded-full p-1 backdrop-blur-md">
+<div class="flex justify-between items-center px-space-sm mb-1 text-on-surface font-label-sm text-label-sm">
+<span class="font-semibold text-primary">Progreso: 75%</span>
+<span class="text-on-surface-variant">Capítulo 142 de 189 páginas</span>
+</div>
+<div class="w-full bg-surface-container-lowest h-2 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full transition-all duration-500 shadow-[0_0_8px_#0078d4]" style="width: 75%"></div>
+</div>
+</div>
+</div>
+<!-- Hero Actions & Mini Thumb Carousel -->
+<div class="flex flex-col lg:flex-row items-start lg:items-end justify-between gap-space-lg pt-space-sm">
+<!-- Interactive Launcher Buttons -->
+<div class="flex items-center gap-space-md flex-wrap">
+<button class="flex items-center gap-space-sm px-space-xl py-space-md bg-primary-container hover:bg-inverse-primary text-on-primary-container rounded-lg font-title-md text-title-md font-semibold tracking-wide shadow-xl hover:shadow-[0_0_24px_rgba(0,120,212,0.45)] transition-all cursor-pointer">
+<span class="material-symbols-outlined text-[24px]">play_arrow</span>
+<span>REANUDAR LECTURA</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-lg py-space-md bg-surface-container-high/90 hover:bg-surface-bright text-on-surface rounded-lg font-title-sm text-title-sm transition-all backdrop-blur-md cursor-pointer">
+<span class="material-symbols-outlined text-[18px]">format_list_bulleted</span>
+<span>Capítulos</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-lg py-space-md bg-surface-container-high/90 hover:bg-surface-bright text-on-surface rounded-lg font-title-sm text-title-sm transition-all backdrop-blur-md cursor-pointer">
+<span class="material-symbols-outlined text-[18px]">info</span>
+<span>Detalles</span>
+</button>
+<button class="p-space-md bg-surface-container-high/90 hover:bg-surface-bright text-secondary rounded-lg transition-all backdrop-blur-md cursor-pointer" title="Añadir a Favoritos">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</button>
+</div>
+<!-- Hero Carousel Quick Switchers (Game launcher shelf style) -->
+<div class="flex items-center gap-space-sm bg-surface-container-lowest/80 p-space-xs rounded-xl backdrop-blur-xl">
+<!-- Active Hero Item -->
+<div class="group relative w-16 h-20 rounded-lg overflow-hidden ring-2 ring-primary shadow-lg cursor-pointer">
+<img class="w-full h-full object-cover transition-transform group-hover:scale-110" data-alt="Vertical cover art of Chainsaw Man volume showing Denji in dynamic high action pose with chainsaws roaring and neon splatter aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAnRRrBQ1NvCTDwn6wj6scTyjLJmuR4HdvBbznmAgpJhYCpwjjq7rLyiZZy77FRcZeiuR-du8SCoMusmA9bqVLRIDyQooF0gGZlmiyjE8W2Y-c3NTzw9zjk2c3om7ZoEYlBOyyS78Fn4p3KxVdV3FC8DLIOfNNM9owHmO0PqWz4SUL9YZ1QI4k-fxqmjgoA1hCcO5N3QuF2d8q1FvXsEHSp_oXDlgvRBEV0MVwe_QBLK-lq_gwJveF54Q"/>
+<div class="absolute inset-0 bg-primary/20"></div>
+</div>
+<!-- Item 2 -->
+<div class="group relative w-14 h-18 rounded-lg overflow-hidden opacity-60 hover:opacity-100 transition-all cursor-pointer">
+<img class="w-full h-full object-cover transition-transform group-hover:scale-110" data-alt="Book cover art for Ringworld hard sci-fi novel depicting a massive artificial space habitat ring viewed from orbit, cosmic deep purple lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDEsItRK65f7r85hQNe2DDmpCrOSl4xHoI4uevBavtLz_cxzpGlEyeM9XExYrOt7whuweqGBmLfEkztYtH-SG_LWjeADFsReW1j2M6HqSzQanOwdYPtwv31PGjIEW_M5BlKUdbSosyZhTWAYhkvsh-JDdsp33CevL5C-yLvwed-Y6UTAb4lVBQvIoQYKqrb3-x5n2dDEUdr7ipvBYJxFskA9iV5Y6tEWJZ2QqGewM4tGrKwrW4uUPyoJA"/>
+<div class="absolute bottom-1 right-1 bg-surface-container-lowest/90 px-1 rounded text-[9px] font-caption text-on-surface">EPUB</div>
+</div>
+<!-- Item 3 -->
+<div class="group relative w-14 h-18 rounded-lg overflow-hidden opacity-60 hover:opacity-100 transition-all cursor-pointer">
+<img class="w-full h-full object-cover transition-transform group-hover:scale-110" data-alt="Berserk manga dark fantasy cover illustration of Guts in Black Swordsman armor gripping the Dragonslayer sword in ruined gothic battlefield." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2dypyvuFMX0qR0nTSA5jszNmx-sKrIJBx8PjMwWLYBmwAtaPdWVXceVrvJuOULl0kHCQ4-Fx2UXT8d4MutJNIxBBOf80JjnZuaLNfwpYWp7jL2I6-Gk4FGkhe_pDHu_tvDojtQkYrV0qKCdS7sEWqhF4vGDtdztFXhpa7M_1QybbDAObpFhpYaxkZdsiRdF3V6BRuxA6yWf3izyzdT7QXK9_oKp2DaxL-WkKu0HxHrL7zwrytBpYbLw"/>
+<div class="absolute bottom-1 right-1 bg-surface-container-lowest/90 px-1 rounded text-[9px] font-caption text-on-surface">CBZ</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Library Body -->
+<div class="px-margin py-space-xl flex flex-col gap-space-xl">
+<!-- Section 1: Continuar Leyendo (Recent Activity Cards) -->
+<section class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-2.5 h-6 rounded-full bg-primary-container shadow-[0_0_12px_#0078d4]"></div>
+<h2 class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
+            Continuar Leyendo
+          </h2>
+<span class="px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm">
+            3 Activos
+          </span>
+</div>
+<button class="text-on-surface-variant hover:text-primary font-label-md text-label-md flex items-center gap-1 transition-colors">
+<span>Historial de sesiones</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+<!-- Recent Horizontal Deck Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
+<!-- Deck Card 1: Chainsaw Man -->
+<div class="group relative bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high shadow-md hover:shadow-xl transition-all duration-300 flex flex-col">
+<div class="relative w-full h-44 overflow-hidden bg-surface-container-lowest">
+<img class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500" data-alt="Wide cinematic banner cutout of Chainsaw Man manga with dark urban backdrop and glowing neon sign highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD0B8DL7s81h_tSlid4O3YP-ATig0Ql5Sz52VodPWULIP8TY7eeziIOGNRZ25km7nPUOrjVAJal1MU6TMoaxphGCMKwdS3LmRG7AO2qAQcyMBWbFS01l22Y8P4buATJlPagcaeKxLVjaCHDu20H7TJSMCLXt8uQdXTgK896PbnnameRumEFTVtv1OGYUoJzH8BciGh552SIIQyAnI_daX76_TJR8v5fWIEhevSd61xnQxCjAuAN3CRGiw"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent"></div>
+<!-- Floating Format Pill -->
+<div class="absolute top-space-sm left-space-sm flex items-center gap-1">
+<span class="px-space-sm py-0.5 rounded bg-surface-container-lowest/90 text-primary font-label-sm text-label-sm backdrop-blur-md">CBZ</span>
+<span class="px-space-sm py-0.5 rounded bg-surface-container-lowest/90 text-on-surface-variant font-label-sm text-label-sm backdrop-blur-md">1.84 GB</span>
+</div>
+<!-- Play Floating Icon -->
+<button class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-[22px]">play_arrow</span>
+</button>
+</div>
+<div class="p-space-md flex flex-col flex-1 justify-between">
+<div>
+<div class="flex items-center justify-between text-on-surface-variant font-caption text-caption mb-1">
+<span>Leído hace 2 horas</span>
+<span class="text-primary font-medium">Cap. 142 / 189</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface font-semibold truncate">
+                Chainsaw Man: Parte 2
+              </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Tatsuki Fujimoto
+              </p>
+</div>
+<div class="mt-space-md">
+<div class="flex justify-between items-center text-label-sm font-label-sm mb-1 text-on-surface-variant">
+<span>Completado</span>
+<span class="font-semibold text-on-surface">75%</span>
+</div>
+<div class="w-full bg-surface-container-low h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full shadow-[0_0_8px_#0078d4]" style="width: 75%"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Deck Card 2: Mundo Anillo -->
+<div class="group relative bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high shadow-md hover:shadow-xl transition-all duration-300 flex flex-col">
+<div class="relative w-full h-44 overflow-hidden bg-surface-container-lowest">
+<img class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500" data-alt="Sci-fi panoramic space concept art of Larry Niven's Ringworld mega structure surrounding an alien star with nebula background, crisp and cinematic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAZ0NUYwgDO3UcMLjkIdMLPu2yKfD7hxeDqFMVRzMJdOsqmUUyzZPc4aby45Zcp-d7UHzyNpiWGhsQK9GDyapX9DSBhFpEdzwo-M0SyoBxRVZyXSYPE_1wJHlqTSmkd510xy6UakuEJpyUHqEC06PW134rkdl4J8Gxk0BtknNRCrdg6elj3V-S6-1erVWW0Pp0EUS1EYUMmadHWWYBlTWE2qjbS0mGXuYkRi9kBrIXO6veztjRNtQ4WSA"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent"></div>
+<div class="absolute top-space-sm left-space-sm flex items-center gap-1">
+<span class="px-space-sm py-0.5 rounded bg-surface-container-lowest/90 text-secondary font-label-sm text-label-sm backdrop-blur-md">EPUB 3</span>
+<span class="px-space-sm py-0.5 rounded bg-surface-container-lowest/90 text-on-surface-variant font-label-sm text-label-sm backdrop-blur-md">14.2 MB</span>
+</div>
+<button class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-[22px]">play_arrow</span>
+</button>
+</div>
+<div class="p-space-md flex flex-col flex-1 justify-between">
+<div>
+<div class="flex items-center justify-between text-on-surface-variant font-caption text-caption mb-1">
+<span>Leído ayer</span>
+<span class="text-secondary font-medium">Pág. 112 / 340</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface font-semibold truncate">
+                Mundo Anillo: Tomo I
+              </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Larry Niven • Novela Sci-Fi
+              </p>
+</div>
+<div class="mt-space-md">
+<div class="flex justify-between items-center text-label-sm font-label-sm mb-1 text-on-surface-variant">
+<span>Completado</span>
+<span class="font-semibold text-on-surface">33%</span>
+</div>
+<div class="w-full bg-surface-container-low h-1.5 rounded-full overflow-hidden">
+<div class="bg-secondary-container h-full rounded-full" style="width: 33%"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Deck Card 3: Berserk Remastered -->
+<div class="group relative bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high shadow-md hover:shadow-xl transition-all duration-300 flex flex-col">
+<div class="relative w-full h-44 overflow-hidden bg-surface-container-lowest">
+<img class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500" data-alt="Berserk manga wide illustration showing the Eclipse sacrificial landscape with dark red crimson blood moon eclipse in sky and apocalyptic silhouettes." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAZJlQ_s8wfO0aWWIgGGZwL9koY9QeaR49P0UvrjkVVSB7IoeKxsUdpQ57uNfWXHTnCO176hxaITZrNaPYik0-4BY0zhIiH3gCE0aPzn3ChEH-7Fek4zFRvo6lyyF2Yh_RSD3OT3K3Bny0Ub8JzEwYxf1b3HYVYvfItKTCXiH1BFHkaiP1NO7GQaKLwtdrZU8ojoIQ9PiHvZCRLNf3O6shuMm251ke-y2AhMg_YnQTlqg3QstLiCJ0Edg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent"></div>
+<div class="absolute top-space-sm left-space-sm flex items-center gap-1">
+<span class="px-space-sm py-0.5 rounded bg-surface-container-lowest/90 text-primary font-label-sm text-label-sm backdrop-blur-md">CBZ HQ</span>
+<span class="px-space-sm py-0.5 rounded bg-surface-container-lowest/90 text-on-surface-variant font-label-sm text-label-sm backdrop-blur-md">4.12 GB</span>
+</div>
+<button class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-[22px]">play_arrow</span>
+</button>
+</div>
+<div class="p-space-md flex flex-col flex-1 justify-between">
+<div>
+<div class="flex items-center justify-between text-on-surface-variant font-caption text-caption mb-1">
+<span>Leído el 28 Oct</span>
+<span class="text-primary font-medium">Cap. 364 / 375</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface font-semibold truncate">
+                Berserk Remastered
+              </h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Kentaro Miura • Seinen Dark Fantasy
+              </p>
+</div>
+<div class="mt-space-md">
+<div class="flex justify-between items-center text-label-sm font-label-sm mb-1 text-on-surface-variant">
+<span>Completado</span>
+<span class="font-semibold text-on-surface">97%</span>
+</div>
+<div class="w-full bg-surface-container-low h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full shadow-[0_0_8px_#a3c9ff]" style="width: 97%"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 2: Mi Colección (Launcher Game Catalog Grid) -->
+<section class="flex flex-col gap-space-lg">
+<!-- Catalog Controls & Launcher Filter Pills -->
+<div class="flex flex-col gap-space-md">
+<!-- Section Header with Statistics Pill -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-sm">
+<div class="w-2.5 h-6 rounded-full bg-primary shadow-[0_0_12px_#a3c9ff]"></div>
+<h2 class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">
+              Mi Colección
+            </h2>
+<span class="text-on-surface-variant font-body-sm text-body-sm">
+              431 Títulos Instalados
+            </span>
+</div>
+<!-- Secondary Toolbar: View toggles & Sort dropdown -->
+<div class="flex items-center gap-space-sm flex-wrap">
+<!-- Sort dropdown -->
+<div class="relative flex items-center bg-surface-container-low px-space-md py-1.5 rounded-lg text-on-surface font-label-md text-label-md cursor-pointer hover:bg-surface-container transition-colors">
+<span class="text-on-surface-variant mr-1">Ordenar por:</span>
+<span class="font-semibold text-primary">Última lectura</span>
+<span class="material-symbols-outlined text-[16px] ml-1">expand_more</span>
+</div>
+<!-- View switchers -->
+<div class="flex items-center bg-surface-container-low p-1 rounded-lg">
+<button class="p-1.5 rounded bg-surface-container-high text-primary" title="Vista en Mosaico">
+<span class="material-symbols-outlined text-[18px]">grid_view</span>
+</button>
+<button class="p-1.5 rounded text-on-surface-variant hover:text-on-surface" title="Vista en Lista">
+<span class="material-symbols-outlined text-[18px]">view_list</span>
+</button>
+</div>
+<!-- File Management Action Button -->
+<button class="flex items-center gap-1.5 px-space-md py-1.5 bg-surface-container-high hover:bg-surface-bright text-on-surface rounded-lg font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+<span>Filtros</span>
+</button>
+</div>
+</div>
+<!-- Filter Category Chips (Launcher Style) -->
+<div class="flex items-center gap-space-xs overflow-x-auto pb-1">
+<button class="px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md font-semibold whitespace-nowrap shadow-sm">
+            Todos (431)
+          </button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md whitespace-nowrap transition-colors">
+            Shonen (112)
+          </button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md whitespace-nowrap transition-colors">
+            Seinen (88)
+          </button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md whitespace-nowrap transition-colors">
+            Novelas Sci-Fi (64)
+          </button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md whitespace-nowrap transition-colors">
+            Fantasía &amp; Isekai (95)
+          </button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md whitespace-nowrap transition-colors">
+            En Curso (42)
+          </button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md whitespace-nowrap transition-colors">
+            Completados (120)
+          </button>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-md text-label-md whitespace-nowrap transition-colors">
+            Favoritos (37)
+          </button>
+</div>
+</div>
+<!-- Poster Grid (High-end Steam/GOG/Xbox Tile Aesthetics) -->
+<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-space-md">
+<!-- Card 1: Frieren -->
+<div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-1">
+<div class="relative aspect-[2/3] w-full bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Vertical manga cover illustration of Sousou no Frieren showing the white-haired elf mage with staff in vibrant fantasy meadow with magical glowing particles." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB_SHTpZq28D1xDJTVz2HBrBSyja9LQGIwgHjSAAkwIAHjjwk14mG_rSqp6c6_YcWSfsmOb7oHFeBKPWIVNsv63sA1H0z3TIPwyxHYoPqqv8AXubDypOnBzqvEwg7ID6Vhi6kEzaH8HNSAdHz1Rg7K2glbivIUkzGzNdbLLfgL0pkZqzbER1Z-Cfk-gfTIeygSQmk9rfHe364aAvbL0c0ePSHR6STXxyN2hI6Has4PsnDpcBAZ1Kr8eSg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-80"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary font-caption text-caption backdrop-blur-md">
+              CBZ
+            </div>
+<div class="absolute top-2 right-2 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-secondary font-caption text-caption backdrop-blur-md">
+<span class="material-symbols-outlined text-[11px]" style="font-variation-settings: 'FILL' 1;">star</span>
+              4.9
+            </div>
+<!-- Progress bottom bar -->
+<div class="absolute bottom-0 left-0 right-0 h-1 bg-surface-container-lowest">
+<div class="bg-primary-container h-full" style="width: 82%"></div>
+</div>
+</div>
+<div class="p-space-sm flex flex-col flex-1 justify-between">
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                Sousou no Frieren
+              </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Kanehito Yamada
+              </p>
+</div>
+<div class="mt-2 flex items-center justify-between text-caption font-caption text-on-surface-variant">
+<span>Tomo 11</span>
+<span>124 Caps</span>
+</div>
+</div>
+</div>
+<!-- Card 2: Dune: Crónicas -->
+<div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-1">
+<div class="relative aspect-[2/3] w-full bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Cover art of Dune novel showing majestic desert sand dunes of Arrakis under double moons with Paul Atreides cloaked in stillsuit looking to horizon." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD-7GCkJIO-71u5l8E8p8gjzQW6c60g76lZMi6voD_3blInQSlA7AoGCzRNjmG46WzkKXfnJ6YVLarj7HfoTtpevVX2S71ODrMlyR6yZXqik_CMWTMFIJ6buMIZdGma-RuqzY6YhjxJBQhwYvX5XSDZmZkOs_8IiW9ZkGXh-TT_-Ni34RAm-n9MR3RX9NwA4bRtrFIAm41C2__9TiiA3k3JOmP7D4EYaPHU4U2G_P00_fPGiDe6dSsRQQ"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-80"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-secondary font-caption text-caption backdrop-blur-md">
+              EPUB
+            </div>
+<div class="absolute top-2 right-2 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-secondary font-caption text-caption backdrop-blur-md">
+<span class="material-symbols-outlined text-[11px]" style="font-variation-settings: 'FILL' 1;">star</span>
+              5.0
+            </div>
+<div class="absolute bottom-0 left-0 right-0 h-1 bg-surface-container-lowest">
+<div class="bg-secondary-container h-full" style="width: 45%"></div>
+</div>
+</div>
+<div class="p-space-sm flex flex-col flex-1 justify-between">
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate group-hover:text-secondary transition-colors">
+                Dune: Crónicas
+              </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Frank Herbert
+              </p>
+</div>
+<div class="mt-2 flex items-center justify-between text-caption font-caption text-on-surface-variant">
+<span>Libro 1</span>
+<span>680 Págs</span>
+</div>
+</div>
+</div>
+<!-- Card 3: Vinland Saga -->
+<div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-1">
+<div class="relative aspect-[2/3] w-full bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Manga cover illustration for Vinland Saga featuring Thorfinn in rugged Nordic clothes wielding dual daggers against a stormy northern sea." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAtOC5qxKA9UaHsd4kXXM6wyuwwAVyCiYlAie8NHmTaBbIywNDlCUId9q7u48j6UlBa_kagFMH2Epii8Wz-77eie9Ik9vM04OmdB4p5VVo-UgmtnrwTwtzfCVcoGC2F2yiGwxxzAKTsMvoevtcuJjhYVM04_9CUErJQx-OxGVXSaYeUnCwwdizT1Vd4NeMiDzufZlxduphfiG6V1Ca7E7hAP-d1bi2xXc-lP_PJxTdVdf0Q5ChU_UhJ-Q"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-80"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary font-caption text-caption backdrop-blur-md">
+              CBZ
+            </div>
+<div class="absolute bottom-0 left-0 right-0 h-1 bg-surface-container-lowest">
+<div class="bg-primary-container h-full" style="width: 90%"></div>
+</div>
+</div>
+<div class="p-space-sm flex flex-col flex-1 justify-between">
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                Vinland Saga
+              </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Makoto Yukimura
+              </p>
+</div>
+<div class="mt-2 flex items-center justify-between text-caption font-caption text-on-surface-variant">
+<span>Tomo 27</span>
+<span>210 Caps</span>
+</div>
+</div>
+</div>
+<!-- Card 4: Cyberpunk: Trauma Team -->
+<div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-1">
+<div class="relative aspect-[2/3] w-full bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Comic book cover for Cyberpunk Trauma Team showing heavily armed combat medics in white and green armored tactical suits firing weapons in rain soaked Night City." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBDN5EXeyWUTALlaABT7i4r869dd_pvkFZnPcg348D9Nat_SZ-vdqDvRMyxMvdAb95Fe6-SxjCmVJ905ByperkxLIYBDH8dJqDlGFkh4aBh42c6Lg-ERERH4lDomhnTMLvsWUnbq5Hz9tAesUPHQ_GQIHWH8vvjbusSTcELPLfl9_BSINk9XdSmkMzgMvXVmLTldH9dyWU3wL1F-RDUrCysK6unxOEddacxC8z8PXMnhcgn2TiaiJKJnQ"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-80"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary font-caption text-caption backdrop-blur-md">
+              CBR
+            </div>
+<div class="absolute bottom-0 left-0 right-0 h-1 bg-surface-container-lowest">
+<div class="bg-primary-container h-full" style="width: 100%"></div>
+</div>
+</div>
+<div class="p-space-sm flex flex-col flex-1 justify-between">
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                Cyberpunk: Trauma Team
+              </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Cullen Bunn • Dark Horse
+              </p>
+</div>
+<div class="mt-2 flex items-center justify-between text-caption font-caption text-on-surface-variant">
+<span>Completo</span>
+<span>4 Números</span>
+</div>
+</div>
+</div>
+<!-- Card 5: Neuromancer -->
+<div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-1">
+<div class="relative aspect-[2/3] w-full bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Stylized cyberpunk sci-fi book cover of Neuromancer showing the cyberspace deck matrix, glowing wireframe polygons and dark noir green phosphor monitor aesthetics." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCjpBuYrVgRA8vTd9k0WDq1zxBbZ-vwW1eBfGOW38BsGRRGZHGKzQc6boHgD70lXvrVRetCGrK6oo1mA6C-fwkhlyU0g9LCP17M5MCgxpR1_uRtNFvpp7K63sUcUSPgLwSaalRTVMpzgQ8KmR-3BgXX4z-hAYkpPbZdeKDllPLO-6tdDJw_PjUzJQClHPgubtDoDawMEvqlanscpk49dn5X_89XSKoac_IIjurVY02OXGgY8li7_JNA2A"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-80"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-secondary font-caption text-caption backdrop-blur-md">
+              EPUB
+            </div>
+<div class="absolute bottom-0 left-0 right-0 h-1 bg-surface-container-lowest">
+<div class="bg-secondary-container h-full" style="width: 60%"></div>
+</div>
+</div>
+<div class="p-space-sm flex flex-col flex-1 justify-between">
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate group-hover:text-secondary transition-colors">
+                Neuromancer
+              </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                William Gibson
+              </p>
+</div>
+<div class="mt-2 flex items-center justify-between text-caption font-caption text-on-surface-variant">
+<span>Trilogía Sprawl</span>
+<span>320 Págs</span>
+</div>
+</div>
+</div>
+<!-- Card 6: One Piece (Egghead) -->
+<div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-1">
+<div class="relative aspect-[2/3] w-full bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="One Piece manga cover for Egghead Island arc showing Luffy in futuristic sci-fi attire laughing alongside giant robot and futuristic research lab." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCs3r5TYiDdAPHz2_3_CEydc7Zyez8K1JR0cMTIPtssULuPP8btxSIJetXl4BdA5V02SrU_rn5DogqhC_C_7v_7AoKGCOBpUx34I0NRPKGdhGVonkL0oOChnA3FXDD-Btu8fJrb5oK4_UyLmcXFp1E3Fa21SbE2aAJyYHEI4MFa5UGeWIuQS0hsjT-nGeXtah9qVz1o4DswcFYZpBRxwzwd_y9qbWv-X-3JtqFJus0XBYTxc6yXoAIqlg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-80"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary font-caption text-caption backdrop-blur-md">
+              CBZ
+            </div>
+<div class="absolute bottom-0 left-0 right-0 h-1 bg-surface-container-lowest">
+<div class="bg-primary-container h-full" style="width: 98%"></div>
+</div>
+</div>
+<div class="p-space-sm flex flex-col flex-1 justify-between">
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                One Piece (Egghead)
+              </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Eiichiro Oda
+              </p>
+</div>
+<div class="mt-2 flex items-center justify-between text-caption font-caption text-on-surface-variant">
+<span>Arco Futuro</span>
+<span>1120 Caps</span>
+</div>
+</div>
+</div>
+<!-- Card 7: Jujutsu Kaisen -->
+<div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden hover:bg-surface-container-high transition-all duration-200 cursor-pointer shadow-sm hover:shadow-lg hover:-translate-y-1">
+<div class="relative aspect-[2/3] w-full bg-surface-container-lowest overflow-hidden">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Dark action manga cover of Jujutsu Kaisen showing Gojo Satoru unveiling his glowing blue eyes with cursed energy surrounding him in Shinjuku battle." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDH_CGlT0Afa-TMq0jwgtcfKLxE3LR3gg4HDacDce9EiqIVBwp9W18DEe5arKZxL2iIqmbB5SHMUJVrjHo8BLe8o3vv-UffVUInR_Nxn13wQ-Nw8XEaQqQbrgPwIkBON08pUdHcgbaxRBvPxGhsuR4cGbHbdxRlYgPcq22YWTG_mttAFz2i7LhOlSTWV4lbdkmQzqZDclTkveXLn_rahjc9Yq9UHoW2cGXeMWTAtyCOaQ6_2xD1PlgEpg"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface-container via-transparent to-transparent opacity-80"></div>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-lowest/90 text-primary font-caption text-caption backdrop-blur-md">
+              CBZ
+            </div>
+<div class="absolute bottom-0 left-0 right-0 h-1 bg-surface-container-lowest">
+<div class="bg-primary-container h-full" style="width: 71%"></div>
+</div>
+</div>
+<div class="p-space-sm flex flex-col flex-1 justify-between">
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate group-hover:text-primary transition-colors">
+                Jujutsu Kaisen
+              </h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                Gege Akutami
+              </p>
+</div>
+<div class="mt-2 flex items-center justify-between text-caption font-caption text-on-surface-variant">
+<span>Tomo 26</span>
+<span>271 Caps</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Section 3: Data Diagnostics & Reading Metrics Dashboard Widget -->
+<section class="grid grid-cols-1 md:grid-cols-4 gap-space-md">
+<!-- Metric 1 -->
+<div class="bg-surface-container p-space-md rounded-xl flex items-center gap-space-md">
+<div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[24px]">speed</span>
+</div>
+<div>
+<span class="font-caption text-caption text-on-surface-variant uppercase tracking-wider">Ritmo de Lectura</span>
+<div class="font-headline-sm text-headline-sm text-on-surface font-bold">54 págs/hora</div>
+<span class="font-caption text-caption text-primary flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">trending_up</span> +12% esta semana
+          </span>
+</div>
+</div>
+<!-- Metric 2 -->
+<div class="bg-surface-container p-space-md rounded-xl flex items-center gap-space-md">
+<div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[24px]">timer</span>
+</div>
+<div>
+<span class="font-caption text-caption text-on-surface-variant uppercase tracking-wider">Tiempo Total</span>
+<div class="font-headline-sm text-headline-sm text-on-surface font-bold">142h 15m</div>
+<span class="font-caption text-caption text-on-surface-variant">Desde Sep 2024</span>
+</div>
+</div>
+<!-- Metric 3 -->
+<div class="bg-surface-container p-space-md rounded-xl flex items-center gap-space-md">
+<div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-primary-fixed-dim">
+<span class="material-symbols-outlined text-[24px]">folder_special</span>
+</div>
+<div>
+<span class="font-caption text-caption text-on-surface-variant uppercase tracking-wider">Volumen Indexado</span>
+<div class="font-headline-sm text-headline-sm text-on-surface font-bold">78.4 GB</div>
+<span class="font-caption text-caption text-on-surface-variant">Archivos CBZ, CBR, EPUB</span>
+</div>
+</div>
+<!-- Metric 4: Direct Scan Trigger -->
+<div class="bg-surface-container p-space-md rounded-xl flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<div class="w-12 h-12 rounded-lg bg-primary-container/20 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[24px]">sync</span>
+</div>
+<div>
+<span class="font-caption text-caption text-on-surface-variant uppercase tracking-wider">Escaneo Rápido</span>
+<div class="font-title-sm text-title-sm text-on-surface font-semibold">Al día (0 pendientes)</div>
+<span class="font-caption text-caption text-on-surface-variant">Directorio: D:\Comics\</span>
+</div>
+</div>
+<button class="p-2 rounded-lg bg-surface-container-high hover:bg-surface-bright text-primary transition-colors" title="Rescanear Carpetas">
+<span class="material-symbols-outlined text-[20px]">refresh</span>
+</button>
+</div>
+</section>
+</div>
+<!-- Native Gaming Launcher Status Footer Strip -->
+<footer class="w-full bg-surface-container-lowest/95 backdrop-blur-xl px-margin py-space-sm flex flex-col sm:flex-row items-center justify-between gap-space-sm text-on-surface-variant">
+<div class="flex items-center gap-space-md flex-wrap text-caption font-caption">
+<div class="flex items-center gap-1.5 text-on-surface">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="font-semibold">Stitch Engine v2.4</span>
+</div>
+<span>•</span>
+<span>431 títulos instalados/indexados</span>
+<span>•</span>
+<span>2 directorios locales monitorizados</span>
+<span>•</span>
+<span class="text-primary font-medium">Modo SQLite WAL 100% Offline</span>
+</div>
+<div class="flex items-center gap-space-lg text-caption font-caption">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[15px] text-on-surface-variant">hard_drive_2</span>
+<span>SSD Principal: <strong class="text-on-surface font-medium">34.2 GB libres</strong> (de 512 GB)</span>
+</div>
+<button class="hover:text-primary transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">terminal</span>
+<span>Consola DB</span>
+</button>
+</div>
+</footer>
+</div></main></div></body></html>

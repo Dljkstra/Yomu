@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="MangaReader.UI.Views.MangaReaderView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:MangaReader.Domain.Models"
+    xmlns:conv="using:MangaReader.UI.Common"
+    mc:Ignorable="d"
+    KeyDown="OnKeyDown"
+    PointerMoved="OnPointerMoved">
+
+    <UserControl.Resources>
+        <conv:SnippetCleanConverter x:Key="SnippetClean" />
+    </UserControl.Resources>
+
+    <Grid Background="Black">
+        <!-- Área de lectura con ScrollViewer para zoom suave -->
+        <ScrollViewer x:Name="PageScrollViewer"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto"
+                      ZoomMode="Enabled"
+                      MinZoomFactor="1.0"
+                      MaxZoomFactor="5.0"
+                      IsTabStop="False"
+                      HorizontalContentAlignment="Center"
+                      VerticalContentAlignment="Center"
+                      ViewChanged="OnScrollViewChanged"
+                      SizeChanged="OnScrollViewerSizeChanged">
+            <Grid x:Name="PageHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <!-- Modo 1 página: ajustada a la altura/anchura de la ventana -->
+                <Image Source="{x:Bind ViewModel.LeftImage, Mode=OneWay}"
+                       Stretch="Uniform"
+                       Visibility="{x:Bind Vis(ViewModel.ShowSingleImage), Mode=OneWay}"
+                       MaxHeight="{Binding ElementName=PageScrollViewer, Path=ViewportHeight}"
+                       MaxWidth="{Binding ElementName=PageScrollViewer, Path=ViewportWidth}" />
+
+                <!-- Modo doble página: izquierda/derecha ya ordenadas según RTL/LTR por el ViewModel -->
+                <StackPanel Orientation="Horizontal" Spacing="4"
+                            Visibility="{x:Bind Vis(ViewModel.ShowPairImages), Mode=OneWay}">
+                    <Image Source="{x:Bind ViewModel.LeftImage, Mode=OneWay}"
+                           Stretch="Uniform"
+                           MaxHeight="{Binding ElementName=PageScrollViewer, Path=ViewportHeight}" />
+                    <Image Source="{x:Bind ViewModel.RightImage, Mode=OneWay}"
+                           Stretch="Uniform"
+                           MaxHeight="{Binding ElementName=PageScrollViewer, Path=ViewportHeight}" />
+                </StackPanel>
+
+                <!-- Modo vertical (webtoon): ancho completo, desplazamiento continuo -->
+                <Image x:Name="VerticalImage"
+                       Source="{x:Bind ViewModel.PrimaryImage, Mode=OneWay}"
+                       Stretch="Uniform"
+                       Visibility="{x:Bind Vis(ViewModel.IsVerticalMode), Mode=OneWay}" />
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Indicador de carga de página -->
+        <ProgressRing x:Name="PageLoadingRing"
+                      Width="44" Height="44"
+                      Foreground="White"
+                      IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                      Visibility="{x:Bind Vis(ViewModel.IsLoading), Mode=OneWay}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+        <!-- Zonas invisibles de toque/clic: izquierda y derecha pasan página; el centro muestra/oculta el HUD -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="25*" />
+                <ColumnDefinition Width="50*" />
+                <ColumnDefinition Width="25*" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Background="Transparent" BorderThickness="0"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="OnLeftZoneClicked" />
+            <Button Grid.Column="1" Background="Transparent" BorderThickness="0"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="OnCenterZoneClicked" />
+            <Button Grid.Column="2" Background="Transparent" BorderThickness="0"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Click="OnRightZoneClicked" />
+        </Grid>
+
+        <!-- HUD Superior: Botón Volver, Título, dirección, modo y pantalla completa -->
+        <Grid VerticalAlignment="Top" Padding="16,12" Background="#D9141414"
+              Visibility="{x:Bind ViewModel.IsHudVisible, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button Click="OnCloseClicked">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE72B;" FontSize="14" />
+                    <TextBlock x:Name="BtnLibraryText" Text="Biblioteca" />
+                </StackPanel>
+            </Button>
+
+            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                       FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="White" TextTrimming="CharacterEllipsis" MaxLines="1" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <ToggleButton x:Name="BtnToggleSearch" IsChecked="{x:Bind ViewModel.IsSearchOpen, Mode=TwoWay}"
+                              Visibility="{x:Bind Vis(ViewModel.OcrAvailable), Mode=OneTime}"
+                              ToolTipService.ToolTip="Buscar en el contenido (Ctrl+F)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE721;" FontSize="13" />
+                        <TextBlock x:Name="BtnSearchText" Text="Buscar" />
+                    </StackPanel>
+                </ToggleButton>
+                <Button x:Name="BtnDirection" Click="OnToggleDirectionClicked" ToolTipService.ToolTip="Dirección: RTL (manga) → LTR → Vertical (webtoon)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE8AB;" FontSize="13" />
+                        <TextBlock Text="{x:Bind ViewModel.DirectionLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BtnViewMode" Click="OnToggleViewModeClicked" ToolTipService.ToolTip="Alternar 1 / 2 páginas (M)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE736;" FontSize="13" />
+                        <TextBlock Text="{x:Bind ViewModel.ViewModeLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BtnZoomOut" Click="OnZoomOutClicked" ToolTipService.ToolTip="Alejar (-)">
+                    <FontIcon Glyph="&#xE738;" FontSize="13" />
+                </Button>
+                <Button x:Name="BtnZoomReset" Click="OnZoomResetClicked" ToolTipService.ToolTip="Restablecer zoom (0)">
+                    <TextBlock Text="1:1" FontSize="12" />
+                </Button>
+                <Button x:Name="BtnZoomIn" Click="OnZoomInClicked" ToolTipService.ToolTip="Acercar (+)">
+                    <FontIcon Glyph="&#xE71E;" FontSize="13" />
+                </Button>
+                <Button x:Name="BtnFullScreen" Click="OnFullScreenClicked" ToolTipService.ToolTip="Pantalla completa (F11)">
+                    <FontIcon Glyph="&#xE740;" FontSize="13" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Panel de búsqueda de contenido (OCR) dentro del libro abierto -->
+        <Border x:Name="SearchPanel"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,72,16,0" Width="340" MaxHeight="520"
+                CornerRadius="8" Background="#F2202020" BorderBrush="#40FFFFFF" BorderThickness="1"
+                Visibility="{x:Bind Vis(ViewModel.IsSearchOpen), Mode=OneWay}">
+            <Grid RowSpacing="8" Padding="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <AutoSuggestBox x:Name="SearchBox" Grid.Row="0"
+                                PlaceholderText="Buscar en este cómic…"
+                                QueryIcon="Find"
+                                Text="{x:Bind ViewModel.InBookQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                KeyDown="OnSearchBoxKeyDown" />
+
+                <Grid Grid.Row="1" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.IndexStatus, Mode=OneWay}"
+                               Foreground="#B0B0B0" FontSize="12" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Click="OnIndexBookClicked"
+                            IsEnabled="{x:Bind Not(ViewModel.IsIndexing), Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ProgressRing Width="14" Height="14" IsActive="{x:Bind ViewModel.IsIndexing, Mode=OneWay}" />
+                            <TextBlock x:Name="BtnIndexBookText" Text="Indexar libro" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.SearchHits, Mode=OneWay}"
+                          SelectionMode="Single" IsItemClickEnabled="True"
+                          ItemClick="OnSearchHitClicked"
+                          ScrollViewer.VerticalScrollMode="Auto">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="models:PageTextHit">
+                            <StackPanel Padding="0,4" Spacing="2">
+                                <TextBlock Text="{x:Bind PageIndex}" Foreground="#7FCFFF" FontSize="12" FontWeight="SemiBold" />
+                                <TextBlock Text="{x:Bind Snippet, Converter={StaticResource SnippetClean}}"
+                                           Foreground="White" FontSize="12" TextWrapping="Wrap" MaxLines="3"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Border>
+
+
+        <Grid VerticalAlignment="Bottom" Padding="24,12" Background="#D9141414"
+              Visibility="{x:Bind ViewModel.IsHudVisible, Mode=OneWay}" RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Slider de página -->
+            <Grid Grid.Row="0" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.CurrentPage, Mode=OneWay}" Foreground="White" />
+                    <TextBlock Text="/" Foreground="White" Opacity="0.6" />
+                    <TextBlock Text="{x:Bind ViewModel.TotalPages, Mode=OneWay}" Foreground="White" Opacity="0.6" />
+                </StackPanel>
+
+                <Slider x:Name="PageSlider" Grid.Column="1" Minimum="0" Maximum="{x:Bind ViewModel.TotalPages, Mode=OneWay}"
+                        Value="{x:Bind ViewModel.CurrentPage, Mode=TwoWay}"
+                        ValueChanged="OnPageSliderValueChanged"
+                        FocusDisengaged="OnPageSliderFocusDisengaged"
+                        VerticalAlignment="Center" />
+
+                <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DirectionLabel, Mode=OneWay}"
+                           Foreground="White" Opacity="0.7" VerticalAlignment="Center" FontSize="12" />
+            </Grid>
+
+            <!-- Botones de anterior / siguiente -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16">
+                <Button x:Name="BtnPrevPage" Click="OnPreviousClicked" Padding="16,8" ToolTipService.ToolTip="Página anterior">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE76B;" FontSize="13" />
+                        <TextBlock x:Name="BtnPrevPageText" Text="Anterior" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BtnNextPage" Click="OnNextClicked" Padding="16,8" ToolTipService.ToolTip="Página siguiente">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="BtnNextPageText" Text="Siguiente" />
+                        <FontIcon Glyph="&#xE76C;" FontSize="13" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

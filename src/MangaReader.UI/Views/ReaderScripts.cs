@@ -1,0 +1,235 @@
+namespace MangaReader.UI.Views;
+
+/// <summary>
+/// CSS y JS que la vista del lector de libros (WebView2) inyecta en el HTML de cada
+/// capitulo para habilitar resaltados, notas y citas. El motor <c>EpubReaderEngine</c>
+/// permanece solo-contenido: este "chrome" se añade en la capa de vista.
+///
+/// El JS expone funciones globales que el code-behind llama via ExecuteScriptAsync:
+///   window.applyAnnotations(json)  -> pinta los resaltados guardados
+///   window.clearMarks()            -> quita los <mark> actuales
+///   window.scrollToAnnotation(id)  -> hace scroll hasta un resaltado
+///   window.clearSelection()        -> deselecciona el texto
+/// y envia mensajes al host (window.chrome.webview.postMessage):
+///   { type:'selection', empty, text, locator }  al seleccionar texto
+///   { type:'annotate-click', id }               al pulsar un resaltado
+/// </summary>
+public static class ReaderScripts
+{
+    public const string HighlightCss = """
+        <style id="reader-annotations-css">
+          mark[data-ann-id] {
+            padding: 0;
+            border-radius: 2px;
+            cursor: pointer;
+            -webkit-box-decoration-break: clone;
+            box-decoration-break: clone;
+          }
+          .hl-yellow { background-color: rgba(255, 235, 59, 0.55); }
+          .hl-green  { background-color: rgba(129, 199, 132, 0.50); }
+          .hl-blue   { background-color: rgba(100, 181, 246, 0.50); }
+          .hl-pink   { background-color: rgba(244, 143, 177, 0.50); }
+          .hl-yellow { color: inherit; }
+          .hl-note {
+            background-color: rgba(255, 193, 7, 0.14);
+            border-bottom: 2px dotted rgba(191, 128, 0, 0.90);
+            color: inherit;
+          }
+        </style>
+        """;
+
+    public const string ReaderJs = """
+        <script id="reader-annotations-js">
+        (function () {
+          if (window.__readerAnnReady) { return; }
+          window.__readerAnnReady = true;
+
+          var BLOCK_SELECTOR = 'p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,td,th,figcaption';
+
+          function post(msg) {
+            try { window.chrome.webview.postMessage(msg); } catch (e) {}
+          }
+
+          function blockText(el) { return el.textContent || ''; }
+
+          function leafBlocks() {
+            var all = Array.prototype.slice.call(document.querySelectorAll(BLOCK_SELECTOR));
+            return all.filter(function (el) {
+              if (!(el.textContent || '').trim()) { return false; }
+              for (var i = 0; i < all.length; i++) {
+                if (all[i] !== el && el.contains(all[i])) { return false; }
+              }
+              return true;
+            });
+          }
+
+          function tagBlocks() {
+            var blocks = leafBlocks();
+            for (var i = 0; i < blocks.length; i++) { blocks[i].setAttribute('data-pidx', String(i)); }
+            return blocks;
+          }
+
+          function rangeLen(r) { try { return r.toString().length; } catch (e) { return 0; } }
+
+          function blockLength(block) {
+            var r = document.createRange();
+            r.selectNodeContents(block);
+            return rangeLen(r);
+          }
+
+          function offsetInBlock(block, node, offset) {
+            var r = document.createRange();
+            try { r.setStart(block, 0); r.setEnd(node, offset); return rangeLen(r); }
+            catch (e) { return 0; }
+          }
+
+          function computeSelection() {
+            var sel = window.getSelection();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) { post({ type: 'selection', empty: true }); return; }
+            var text = sel.toString();
+            if (!text || !text.trim()) { post({ type: 'selection', empty: true }); return; }
+
+            var range = sel.getRangeAt(0);
+            var sNode = range.startContainer, sOff = range.startOffset;
+            var eNode = range.endContainer, eOff = range.endOffset;
+            var blocks = leafBlocks();
+            var parts = [];
+
+            for (var i = 0; i < blocks.length; i++) {
+              var b = blocks[i];
+              if (!range.intersectsNode(b)) { continue; }
+              var bLen = blockLength(b);
+              var s, e;
+              var hasStart = b.contains(sNode);
+              var hasEnd = b.contains(eNode);
+              if (hasStart && hasEnd) { s = offsetInBlock(b, sNode, sOff); e = offsetInBlock(b, eNode, eOff); }
+              else if (hasStart) { s = offsetInBlock(b, sNode, sOff); e = bLen; }
+              else if (hasEnd) { s = 0; e = offsetInBlock(b, eNode, eOff); }
+              else { s = 0; e = bLen; }
+              if (e > s) { parts.push({ pidx: i, start: s, end: e, t: blockText(b).substring(s, e) }); }
+            }
+
+            if (parts.length === 0) { post({ type: 'selection', empty: true }); return; }
+
+            var firstEl = blocks[parts[0].pidx];
+            var lastIdx = parts[parts.length - 1].pidx;
+            var lastEl = blocks[lastIdx];
+            var firstText = blockText(firstEl);
+            var lastText = blockText(lastEl);
+            var lastStart = parts[parts.length - 1].start;
+            var lastEnd = parts[parts.length - 1].end;
+            var prefix = firstText.substring(Math.max(0, parts[0].start - 32), parts[0].start);
+            var suffix = lastText.substring(lastEnd, Math.min(lastText.length, lastEnd + 32));
+
+            post({
+              type: 'selection',
+              empty: false,
+              text: text,
+              locator: { blocks: parts, text: text, prefix: prefix, suffix: suffix }
+            });
+          }
+
+          function clearMarks() {
+            var marks = document.querySelectorAll('mark[data-ann-id]');
+            for (var i = 0; i < marks.length; i++) {
+              var m = marks[i];
+              var parent = m.parentNode;
+              if (!parent) { continue; }
+              while (m.firstChild) { parent.insertBefore(m.firstChild, m); }
+              parent.removeChild(m);
+              parent.normalize();
+            }
+          }
+
+          function wrapBlockRange(block, start, end, id, cls) {
+            var walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, null);
+            var pos = 0, node, toWrap = [];
+            while ((node = walker.nextNode())) {
+              var len = node.nodeValue.length;
+              var nodeStart = pos, nodeEnd = pos + len;
+              pos = nodeEnd;
+              if (nodeEnd <= start || nodeStart >= end) { continue; }
+              var s = Math.max(0, start - nodeStart);
+              var e = Math.min(len, end - nodeStart);
+              if (e > s) { toWrap.push({ node: node, s: s, e: e }); }
+            }
+            for (var i = toWrap.length - 1; i >= 0; i--) {
+              var w = toWrap[i];
+              var r = document.createRange();
+              r.setStart(w.node, w.s);
+              r.setEnd(w.node, w.e);
+              var mark = document.createElement('mark');
+              mark.setAttribute('data-ann-id', id);
+              mark.className = cls;
+              try { r.surroundContents(mark); }
+              catch (err) { var frag = r.extractContents(); mark.appendChild(frag); r.insertNode(mark); }
+            }
+          }
+
+          window.applyAnnotations = function (data) {
+            var list;
+            try { list = (typeof data === 'string') ? JSON.parse(data) : data; } catch (e) { return; }
+            clearMarks();
+            var blocks = tagBlocks();
+            (list || []).forEach(function (a) {
+              if (!a.locator) { return; }
+              var cls = a.colorKey ? ('hl-' + a.colorKey) : (a.hasNote ? 'hl-note' : '');
+              if (!cls) { return; }
+              var loc = (typeof a.locator === 'string') ? (function(){ try { return JSON.parse(a.locator); } catch (e) { return null; } })() : a.locator;
+              if (!loc || !loc.blocks) { return; }
+              loc.blocks.forEach(function (b) {
+                var el = blocks[b.pidx];
+                if (!el) { return; }
+                var txt = blockText(el);
+                var s = b.start, e = b.end;
+                if (b.t) {
+                  var seg = txt.substring(s, e).replace(/\s+/g, ' ').trim();
+                  var exp = String(b.t).replace(/\s+/g, ' ').trim();
+                  if (seg !== exp) {
+                    var idx = txt.indexOf(String(b.t).trim());
+                    if (idx >= 0) { s = idx; e = idx + String(b.t).trim().length; }
+                  }
+                }
+                if (e > s) { wrapBlockRange(el, s, e, a.id, cls); }
+              });
+            });
+          };
+
+          window.clearMarks = clearMarks;
+
+          window.scrollToAnnotation = function (id) {
+            var m = document.querySelector('mark[data-ann-id="' + id + '"]');
+            if (m) { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          };
+
+          window.scrollToPidx = function (pidx) {
+            var el = document.querySelector('[data-pidx="' + pidx + '"]');
+            if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          };
+
+          window.clearSelection = function () {
+            var s = window.getSelection();
+            if (s) { s.removeAllRanges(); }
+          };
+
+          document.addEventListener('click', function (ev) {
+            var t = ev.target;
+            var m = t && t.closest ? t.closest('mark[data-ann-id]') : null;
+            if (m) { post({ type: 'annotate-click', id: m.getAttribute('data-ann-id') }); }
+          });
+
+          var deb;
+          function schedule() { clearTimeout(deb); deb = setTimeout(computeSelection, 160); }
+          document.addEventListener('mouseup', schedule);
+          document.addEventListener('keyup', schedule);
+          document.addEventListener('selectionchange', schedule);
+
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', tagBlocks);
+          } else {
+            tagBlocks();
+          }
+        })();
+        </script>
+        """;
+}

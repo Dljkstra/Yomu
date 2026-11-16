@@ -1,0 +1,49 @@
+## Visual Studio / MSBuild
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.launchSettings.json
+
+## Compilación y paquetes
+bin/
+obj/
+publish/
+AppPackages/
+BundleArtifacts/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+ARM64/
+
+## Certificados y seguridad (nunca versionar claves privadas)
+*.pfx
+*.pvk
+*.cer
+*.key
+
+## Bases de datos locales y cachés temporales
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+## Pruebas y scripts temporales de desarrollo
+verify_*.png
+verify_*.ps1
+app_running.png
+check_window.ps1
+create_shortcut.ps1
+find_threads.ps1
+launch_and_capture.ps1
+run_app.ps1
+run_test.ps1
+p.png
+q.png
+*.scale-*.png
+*_backup/
+

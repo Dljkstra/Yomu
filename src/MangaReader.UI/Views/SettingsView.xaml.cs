@@ -1,0 +1,246 @@
+using MangaReader.Domain.Models;
+using MangaReader.UI.Services;
+using MangaReader.UI.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace MangaReader.UI.Views;
+
+public sealed partial class SettingsView : UserControl
+{
+    public SettingsViewModel ViewModel { get; }
+
+    public SettingsView()
+    {
+        InitializeComponent();
+        ViewModel = new SettingsViewModel();
+        Loaded += async (s, e) =>
+        {
+            await ViewModel.InitializeAsync();
+            ApplyLocalization();
+        };
+        AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
+    }
+
+    public SettingsView(SettingsViewModel viewModel)
+    {
+        InitializeComponent();
+        ViewModel = viewModel;
+        Loaded += async (s, e) =>
+        {
+            await ViewModel.InitializeAsync();
+            ApplyLocalization();
+        };
+        AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
+    }
+
+    private void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is RadioButtons rb && rb.SelectedIndex >= 0)
+        {
+            _ = ViewModel.SetLanguageAsync(rb.SelectedIndex);
+        }
+    }
+
+    private void ApplyLocalization()
+    {
+        var loc = AppServices.Loc;
+        if (SettingsMainTitle != null) SettingsMainTitle.Text = loc["Settings_Title"];
+        if (SettingsLangHeader != null) SettingsLangHeader.Text = loc["Settings_LanguageHeader"];
+        if (SettingsLangDesc != null) SettingsLangDesc.Text = loc["Settings_LanguageDesc"];
+        if (RbLangSystem != null) RbLangSystem.Content = loc["Settings_LangSystem"];
+        if (RbLangSpanish != null) RbLangSpanish.Content = loc["Settings_LangSpanish"];
+        if (RbLangEnglish != null) RbLangEnglish.Content = loc["Settings_LangEnglish"];
+
+        if (SettingsThemeHeader != null) SettingsThemeHeader.Text = loc["Settings_ThemeHeader"];
+        if (SettingsThemeDesc != null) SettingsThemeDesc.Text = loc["Settings_ThemeDesc"];
+        if (RbThemeSystem != null) RbThemeSystem.Content = loc["Settings_ThemeSystem"];
+        if (RbThemeLight != null) RbThemeLight.Content = loc["Settings_ThemeLight"];
+        if (RbThemeDark != null) RbThemeDark.Content = loc["Settings_ThemeDark"];
+
+        bool isEs = loc.IsSpanish;
+        if (SettingsWatchedHeader != null) SettingsWatchedHeader.Text = isEs ? "Carpetas Supervisadas" : "Watched Folders";
+        if (SettingsWatchedDesc != null) SettingsWatchedDesc.Text = isEs ? "La aplicación solo examina las carpetas locales que tú autorices expresamente." : "The app only scans local folders that you explicitly authorize.";
+        if (SettingsAddFolderText != null) SettingsAddFolderText.Text = isEs ? "Añadir carpeta" : "Add folder";
+        if (SettingsNoWatchedText != null) SettingsNoWatchedText.Text = isEs ? "No hay carpetas supervisadas configuradas. Haz clic en 'Añadir carpeta' para que la app indexe cómics y libros automáticamente." : "No watched folders configured. Click 'Add folder' so the app can index comics and books automatically.";
+        if (SettingsScanNowText != null) SettingsScanNowText.Text = isEs ? "Escanear carpetas ahora" : "Scan folders now";
+        if (SettingsCancelScanText != null) SettingsCancelScanText.Text = isEs ? "Cancelar escaneo" : "Cancel scan";
+
+        if (SettingsExclusionsHeader != null) SettingsExclusionsHeader.Text = isEs ? "Exclusiones de Escaneo" : "Scan Exclusions";
+        if (SettingsExclusionsDesc != null) SettingsExclusionsDesc.Text = isEs ? "Omite rutas concretas o extensiones que no deseas importar en la biblioteca." : "Skip specific paths or extensions you don't want to import.";
+        if (SettingsExclusionBox != null) SettingsExclusionBox.PlaceholderText = isEs ? "Ej: .tmp o D:\\Comics\\Privado" : "Ex: .tmp or D:\\Comics\\Private";
+        if (SettingsExclusionTypeFolder != null) SettingsExclusionTypeFolder.Content = isEs ? "Carpeta" : "Folder";
+        if (SettingsExclusionTypeFile != null) SettingsExclusionTypeFile.Content = isEs ? "Archivo" : "File";
+        if (SettingsExclusionTypeExt != null) SettingsExclusionTypeExt.Content = isEs ? "Extensión" : "Extension";
+        if (SettingsAddExclusionBtn != null) SettingsAddExclusionBtn.Content = isEs ? "Añadir exclusión" : "Add exclusion";
+        if (SettingsNoExclusionsText != null) SettingsNoExclusionsText.Text = isEs ? "No hay reglas de exclusión configuradas." : "No exclusion rules configured.";
+
+        if (SettingsHiddenHeader != null) SettingsHiddenHeader.Text = isEs ? "Elementos Ocultos de la Biblioteca" : "Hidden Library Items";
+        if (SettingsHiddenDesc != null) SettingsHiddenDesc.Text = isEs ? "Los elementos ocultos permanecen en el disco sin eliminarse. Puedes restaurarlos en cualquier momento." : "Hidden items stay on disk without being deleted. You can restore them anytime.";
+        if (SettingsNoHiddenText != null) SettingsNoHiddenText.Text = isEs ? "No hay elementos ocultos en la biblioteca." : "No hidden items in library.";
+
+        if (SettingsBackupHeader != null) SettingsBackupHeader.Text = isEs ? "Copia de Seguridad y Privacidad" : "Backup & Privacy";
+        if (SettingsBackupDesc != null) SettingsBackupDesc.Text = isEs ? "La base de datos SQLite y las portadas se almacenan 100% de forma local. No hay telemetría ni servidores remotos." : "The SQLite database and covers are stored 100% locally. Zero telemetry or remote servers.";
+        if (SettingsExportBackupText != null) SettingsExportBackupText.Text = isEs ? "Exportar copia de seguridad (JSON)" : "Export backup (JSON)";
+        if (SettingsImportBackupText != null) SettingsImportBackupText.Text = isEs ? "Restaurar copia de seguridad" : "Restore backup";
+
+        if (SettingsWinIntegrationHeader != null) SettingsWinIntegrationHeader.Text = isEs ? "Integración con Windows ('Abrir con...')" : "Windows Integration ('Open with...')";
+        if (SettingsWinIntegrationDesc != null) SettingsWinIntegrationDesc.Text = isEs ? "Registra Yomu en Windows para que puedas hacer clic derecho en cualquier cómic, manga o libro y abrirlo directamente desde el Explorador de Archivos sin permisos de administrador." : "Register Yomu in Windows so you can right-click any comic, manga, or book and open it directly from File Explorer without administrator privileges.";
+        if (SettingsWinIntegrationBtnText != null) SettingsWinIntegrationBtnText.Text = isEs ? "Vincular con 'Abrir con...' de Windows" : "Link with Windows 'Open with...'";
+
+        if (SettingsMaintenanceHeader != null) SettingsMaintenanceHeader.Text = isEs ? "Mantenimiento y Reinicio" : "Maintenance & Reset";
+        if (SettingsMaintenanceDesc != null) SettingsMaintenanceDesc.Text = isEs ? "Si escaneaste por error una carpeta con demasiados archivos (como Descargas) o deseas comenzar de cero, puedes restablecer la biblioteca y portadas locales por completo." : "If you accidentally scanned a folder with too many files or wish to start fresh, you can completely reset the local library and covers.";
+        if (SettingsResetDbBtnText != null) SettingsResetDbBtnText.Text = isEs ? "Reiniciar base de datos de la biblioteca" : "Reset library database";
+        Bindings.Update();
+    }
+
+    private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is RadioButtons rb && rb.SelectedIndex >= 0)
+        {
+            _ = ViewModel.ChangeThemeAsync(rb.SelectedIndex);
+        }
+    }
+
+    private async void OnAddWatchedFolderClicked(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker();
+        picker.SuggestedStartLocation = PickerLocationId.ComputerFolder;
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = MainWindow.Instance.WindowHandle;
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            await ViewModel.AddWatchedFolderAsync(folder.Path);
+            _ = AppServices.WatcherService.RefreshWatchersAsync();
+        }
+    }
+
+    private void OnTogglePauseFolderClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is WatchedFolder wf)
+        {
+            _ = ViewModel.TogglePauseFolderAsync(wf);
+            _ = AppServices.WatcherService.RefreshWatchersAsync();
+        }
+    }
+
+    private void OnDeleteFolderClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is WatchedFolder wf)
+        {
+            _ = ViewModel.DeleteWatchedFolderAsync(wf);
+            _ = AppServices.WatcherService.RefreshWatchersAsync();
+        }
+    }
+
+    private void OnStartScanClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.StartScanAsync();
+    }
+
+    private void OnCancelScanClicked(object sender, RoutedEventArgs e)
+    {
+        ViewModel.CancelScan();
+    }
+
+    private void OnAddExclusionClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.AddExclusionAsync();
+    }
+
+    private void OnDeleteExclusionClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is ExcludedPattern p)
+        {
+            _ = ViewModel.DeleteExclusionAsync(p);
+        }
+    }
+
+    private void OnRestoreHiddenBookClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is Book b)
+        {
+            _ = ViewModel.RestoreHiddenBookAsync(b);
+        }
+    }
+
+    private async void OnExportBackupClicked(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileSavePicker();
+        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+        picker.FileTypeChoices.Add("Copia de seguridad JSON", new List<string> { ".json" });
+        picker.SuggestedFileName = $"MangaReader_Backup_{DateTime.Now:yyyyMMdd_HHmmss}.json";
+
+        var hwnd = MainWindow.Instance.WindowHandle;
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        var file = await picker.PickSaveFileAsync();
+        if (file != null)
+        {
+            await ViewModel.ExportBackupAsync(file.Path);
+        }
+    }
+
+    private async void OnImportBackupClicked(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker();
+        picker.ViewMode = PickerViewMode.List;
+        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+        picker.FileTypeFilter.Add(".json");
+
+        var hwnd = MainWindow.Instance.WindowHandle;
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        var file = await picker.PickSingleFileAsync();
+        if (file != null)
+        {
+            await ViewModel.ImportBackupAsync(file.Path);
+        }
+    }
+
+    private void OnRegisterWindowsClicked(object sender, RoutedEventArgs e)
+    {
+        var ok = ViewModel.RegisterWindowsIntegration();
+        if (ok)
+        {
+            WindowsIntegrationStatusText.Text = "✓ Registrado correctamente en Windows (.cbz, .cbr, .cb7, .epub, .pdf).";
+        }
+        else
+        {
+            WindowsIntegrationStatusText.Text = "No se pudo registrar la integración.";
+        }
+    }
+
+    private async void OnResetDatabaseClicked(object sender, RoutedEventArgs e)
+    {
+        var confirmDialog = new ContentDialog
+        {
+            Title = "¿Reiniciar base de datos de la biblioteca?",
+            Content = "Esta acción eliminará todos los mangas, libros y carpetas supervisadas de la biblioteca (los archivos originales en tu disco no se borrarán). ¿Deseas continuar?",
+            PrimaryButtonText = "Sí, reiniciar todo",
+            CloseButtonText = "Cancelar",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = this.XamlRoot
+        };
+
+        var result = await confirmDialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            await ViewModel.ResetDatabaseAsync();
+            var successDialog = new ContentDialog
+            {
+                Title = "Biblioteca reiniciada",
+                Content = "La base de datos y la caché de portadas se han restablecido con éxito. Ahora la aplicación iniciará a máxima velocidad.",
+                CloseButtonText = "Aceptar",
+                XamlRoot = this.XamlRoot
+            };
+            await successDialog.ShowAsync();
+        }
+    }
+}

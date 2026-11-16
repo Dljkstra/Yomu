@@ -1,0 +1,301 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MangaReader.Domain.Interfaces;
+using MangaReader.Domain.Models;
+using MangaReader.UI.Services;
+
+namespace MangaReader.UI.ViewModels;
+
+public partial class SettingsViewModel : ObservableObject
+{
+    private readonly ISettingsRepository _settingsRepository;
+    private readonly IFolderScannerService _scannerService;
+    private readonly IBookRepository _bookRepository;
+    private readonly ThemeService _themeService;
+
+    [ObservableProperty]
+    private int _selectedThemeIndex = 0; // 0 = Sistema, 1 = Claro, 2 = Oscuro
+
+    [ObservableProperty]
+    private int _selectedLanguageIndex = 0; // 0 = Sistema, 1 = Español, 2 = English
+
+    [ObservableProperty]
+    private bool _isScanning = false;
+
+    [ObservableProperty]
+    private string _scanStatusText = string.Empty;
+
+    [ObservableProperty]
+    private int _scanProgress = 0;
+
+    [ObservableProperty]
+    private string _newExclusionPattern = string.Empty;
+
+    [ObservableProperty]
+    private int _newExclusionType = 0; // 0 = Folder, 1 = File, 2 = Extension
+
+    [ObservableProperty]
+    private bool _hasWatchedFolders = false;
+
+    [ObservableProperty]
+    private bool _hasExcludedPatterns = false;
+
+    [ObservableProperty]
+    private bool _hasHiddenBooks = false;
+
+    public ObservableCollection<WatchedFolder> WatchedFolders { get; } = new();
+    public ObservableCollection<ExcludedPattern> ExcludedPatterns { get; } = new();
+    public ObservableCollection<Book> HiddenBooks { get; } = new();
+
+    private CancellationTokenSource? _scanCts;
+
+    public SettingsViewModel()
+    {
+        _settingsRepository = AppServices.SettingsRepository;
+        _scannerService = AppServices.ScannerService;
+        _bookRepository = AppServices.BookRepository;
+        _themeService = AppServices.ThemeService;
+    }
+
+    [RelayCommand]
+    public async Task InitializeAsync()
+    {
+        var settings = await _settingsRepository.GetSettingsAsync();
+        SelectedThemeIndex = (int)settings.Theme;
+        SelectedLanguageIndex = (int)settings.Language;
+
+        await LoadWatchedFoldersAsync();
+        await LoadExcludedPatternsAsync();
+        await LoadHiddenBooksAsync();
+    }
+
+    public async Task SetLanguageAsync(int index)
+    {
+        SelectedLanguageIndex = index;
+        var lang = (AppLanguage)index;
+        var settings = await _settingsRepository.GetSettingsAsync();
+        settings.Language = lang;
+        await _settingsRepository.SaveSettingsAsync(settings);
+        AppServices.Loc.SetLanguage(lang);
+    }
+
+    public async Task LoadWatchedFoldersAsync()
+    {
+        var folders = await _settingsRepository.GetWatchedFoldersAsync();
+        WatchedFolders.Clear();
+        foreach (var f in folders)
+        {
+            WatchedFolders.Add(f);
+        }
+        HasWatchedFolders = WatchedFolders.Count > 0;
+    }
+
+    public async Task LoadExcludedPatternsAsync()
+    {
+        var list = await _settingsRepository.GetExcludedPatternsAsync();
+        ExcludedPatterns.Clear();
+        foreach (var p in list)
+        {
+            ExcludedPatterns.Add(p);
+        }
+        HasExcludedPatterns = ExcludedPatterns.Count > 0;
+    }
+
+    public async Task LoadHiddenBooksAsync()
+    {
+        var books = await _bookRepository.GetAllAsync(includeHidden: true);
+        HiddenBooks.Clear();
+        foreach (var b in books.Where(b => b.IsHidden))
+        {
+            HiddenBooks.Add(b);
+        }
+        HasHiddenBooks = HiddenBooks.Count > 0;
+    }
+
+    [RelayCommand]
+    public async Task ChangeThemeAsync(int themeIndex)
+    {
+        if (themeIndex < 0 || themeIndex > 2) return;
+        SelectedThemeIndex = themeIndex;
+        var themeMode = (AppThemeMode)themeIndex;
+
+        var settings = await _settingsRepository.GetSettingsAsync();
+        settings.Theme = themeMode;
+        await _settingsRepository.SaveSettingsAsync(settings);
+
+        _themeService.ApplyTheme(themeMode);
+    }
+
+    [RelayCommand]
+    public async Task AddWatchedFolderAsync(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
+
+        var folder = new WatchedFolder
+        {
+            Path = path.Trim(),
+            Recursive = true,
+            IsPaused = false
+        };
+
+        await _settingsRepository.AddWatchedFolderAsync(folder);
+        await LoadWatchedFoldersAsync();
+    }
+
+    [RelayCommand]
+    public async Task TogglePauseFolderAsync(WatchedFolder? folder)
+    {
+        if (folder == null) return;
+        folder.IsPaused = !folder.IsPaused;
+        await _settingsRepository.UpdateWatchedFolderAsync(folder);
+        await LoadWatchedFoldersAsync();
+    }
+
+    [RelayCommand]
+    public async Task DeleteWatchedFolderAsync(WatchedFolder? folder)
+    {
+        if (folder == null) return;
+        await _settingsRepository.DeleteWatchedFolderAsync(folder.Id);
+        await LoadWatchedFoldersAsync();
+    }
+
+    [RelayCommand]
+    public async Task AddExclusionAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NewExclusionPattern)) return;
+
+        var exc = new ExcludedPattern
+        {
+            Pattern = NewExclusionPattern.Trim(),
+            Type = (ExclusionType)NewExclusionType
+        };
+
+        await _settingsRepository.AddExcludedPatternAsync(exc);
+        NewExclusionPattern = string.Empty;
+        await LoadExcludedPatternsAsync();
+    }
+
+    [RelayCommand]
+    public async Task DeleteExclusionAsync(ExcludedPattern? pattern)
+    {
+        if (pattern == null) return;
+        await _settingsRepository.DeleteExcludedPatternAsync(pattern.Id);
+        await LoadExcludedPatternsAsync();
+    }
+
+    [RelayCommand]
+    public async Task RestoreHiddenBookAsync(Book? book)
+    {
+        if (book == null) return;
+        await _bookRepository.SetHiddenAsync(book.Id, false);
+        await LoadHiddenBooksAsync();
+    }
+
+    [RelayCommand]
+    public async Task StartScanAsync()
+    {
+        if (IsScanning) return;
+
+        IsScanning = true;
+        ScanStatusText = "Analizando carpetas supervisadas...";
+        _scanCts = new CancellationTokenSource();
+
+        var progress = new Progress<ScanProgressReport>(report =>
+        {
+            if (report.IsCompleted)
+            {
+                ScanStatusText = $"Análisis completado: {report.FilesAdded} añadidos, {report.FilesSkipped} omitidos.";
+            }
+            else
+            {
+                ScanStatusText = $"Procesando: {report.FilesProcessed}/{report.FilesDiscovered} ({report.FilesAdded} añadidos)";
+            }
+        });
+
+        try
+        {
+            // El escaneo es intensivo en E/S y CPU (enumeración, detección, metadatos,
+            // portadas). Se ejecuta en un hilo de fondo para NO bloquear la interfaz.
+            // 'Progress<T>' se creó en el hilo de UI, así que cada reporte se publica
+            // de vuelta en la UI de forma segura.
+            await Task.Run(
+                () => _scannerService.ScanAllWatchedFoldersAsync(progress, _scanCts.Token),
+                _scanCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            ScanStatusText = "Análisis cancelado por el usuario.";
+        }
+        catch (Exception ex)
+        {
+            ScanStatusText = $"Error durante el escaneo: {ex.Message}";
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+    }
+
+    [RelayCommand]
+    public void CancelScan()
+    {
+        _scanCts?.Cancel();
+    }
+
+    public async Task ExportBackupAsync(string targetFilePath)
+    {
+        await _bookRepository.ExportLibraryBackupAsync(targetFilePath);
+    }
+
+    public async Task ImportBackupAsync(string sourceFilePath)
+    {
+        await _bookRepository.ImportLibraryBackupAsync(sourceFilePath);
+        await LoadHiddenBooksAsync();
+    }
+
+    public bool RegisterWindowsIntegration()
+    {
+        return MangaReader.Infrastructure.Services.WindowsIntegrationService.RegisterFileAssociations();
+    }
+
+    public async Task ResetDatabaseAsync()
+    {
+        _scanCts?.Cancel();
+
+        // 1. Eliminar todos los libros de la base de datos
+        var books = await _bookRepository.GetAllAsync();
+        foreach (var b in books)
+        {
+            await _bookRepository.DeleteAsync(b.Id);
+        }
+
+        // 2. Eliminar todas las carpetas supervisadas
+        var folders = await _settingsRepository.GetWatchedFoldersAsync();
+        foreach (var f in folders)
+        {
+            await _settingsRepository.DeleteWatchedFolderAsync(f.Id);
+        }
+
+        // 3. Limpiar archivos de portadas en caché
+        try
+        {
+            var coversPath = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MangaEpubReader",
+                "Covers");
+            if (System.IO.Directory.Exists(coversPath))
+            {
+                var files = System.IO.Directory.GetFiles(coversPath);
+                foreach (var file in files)
+                {
+                    try { System.IO.File.Delete(file); } catch { }
+                }
+            }
+        }
+        catch { }
+
+        await LoadWatchedFoldersAsync();
+        await LoadHiddenBooksAsync();
+    }
+}

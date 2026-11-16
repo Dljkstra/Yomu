@@ -1,0 +1,403 @@
+using System.Text.Json;
+using MangaReader.Domain.Interfaces;
+using MangaReader.Domain.Models;
+using MangaReader.UI.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Web.WebView2.Core;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace MangaReader.UI.Views;
+
+public sealed partial class EpubReaderView : UserControl
+{
+    public EpubReaderViewModel ViewModel { get; }
+    private bool _isWebViewReady = false;
+    private string? _pendingHtml;
+
+    public EpubReaderView()
+    {
+        InitializeComponent();
+        ViewModel = new EpubReaderViewModel();
+        WireViewModel();
+        Loaded += OnLoaded;
+        Loaded += (s, e) => ApplyLocalization();
+        Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
+    }
+
+    public EpubReaderView(EpubReaderViewModel viewModel)
+    {
+        InitializeComponent();
+        ViewModel = viewModel;
+        WireViewModel();
+        Loaded += OnLoaded;
+        Loaded += (s, e) => ApplyLocalization();
+        Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
+    }
+
+    private void ApplyLocalization()
+    {
+        var loc = Services.AppServices.Loc;
+        bool isEs = loc.IsSpanish;
+
+        if (BtnLibraryText != null) BtnLibraryText.Text = isEs ? "Biblioteca" : "Library";
+        if (BtnTocText != null) BtnTocText.Text = isEs ? "Índice" : "Contents";
+        if (TocHeaderText != null) TocHeaderText.Text = isEs ? "Capítulos y Secciones" : "Chapters & Sections";
+        if (BtnAnnotations != null) ToolTipService.SetToolTip(BtnAnnotations, isEs ? "Citas y notas" : "Citations & notes");
+        if (BtnAnnotationsText != null) BtnAnnotationsText.Text = isEs ? "Citas y notas" : "Citations & notes";
+        if (BtnThemes != null) ToolTipService.SetToolTip(BtnThemes, isEs ? "Temas de lectura" : "Reading themes");
+        if (ThemeLightItem != null) ThemeLightItem.Text = isEs ? "Tema Claro" : "Light Theme";
+        if (ThemeDarkItem != null) ThemeDarkItem.Text = isEs ? "Tema Oscuro" : "Dark Theme";
+        if (ThemeSepiaItem != null) ThemeSepiaItem.Text = isEs ? "Tema Sepia" : "Sepia Theme";
+
+        if (BtnChapterSearch != null) ToolTipService.SetToolTip(BtnChapterSearch, isEs ? "Buscar en el capítulo" : "Search in chapter");
+        if (SearchChapterHeader != null) SearchChapterHeader.Text = isEs ? "Buscar en capítulo" : "Search in chapter";
+        if (ChapterSearchBox != null) ChapterSearchBox.PlaceholderText = isEs ? "Palabra o frase..." : "Word or phrase...";
+        if (BtnFindNext != null) BtnFindNext.Content = isEs ? "Buscar siguiente" : "Find next";
+        if (BtnFindPrev != null) BtnFindPrev.Content = isEs ? "Anterior" : "Previous";
+
+        if (NoteButton != null)
+        {
+            NoteButton.Content = isEs ? "Nota" : "Note";
+            ToolTipService.SetToolTip(NoteButton, isEs ? "Añadir nota al texto" : "Add note to text");
+        }
+        if (NoteHeader != null) NoteHeader.Text = isEs ? "Nota sobre la selección" : "Note on selection";
+        if (NoteTextBox != null) NoteTextBox.PlaceholderText = isEs ? "Escribe tu nota..." : "Write your note...";
+        if (BtnSaveNote != null) BtnSaveNote.Content = isEs ? "Guardar" : "Save";
+        if (BtnCancelNote != null) BtnCancelNote.Content = isEs ? "Cancelar" : "Cancel";
+
+        if (BtnCite != null)
+        {
+            BtnCite.Content = isEs ? "Citar" : "Cite";
+            ToolTipService.SetToolTip(BtnCite, isEs ? "Guardar como cita" : "Save as citation");
+        }
+
+        if (PanelAnnotationsTitle != null) PanelAnnotationsTitle.Text = isEs ? "Citas y notas" : "Citations & notes";
+        if (EmptyAnnotationsText != null) EmptyAnnotationsText.Text = isEs ? "Aún no hay anotaciones. Selecciona texto en el libro para resaltar, anotar o citar." : "No annotations yet. Select text in the book to highlight, annotate, or cite.";
+
+        if (BtnPrevChapterText != null) BtnPrevChapterText.Text = isEs ? "Capítulo anterior" : "Previous chapter";
+        if (BtnNextChapterText != null) BtnNextChapterText.Text = isEs ? "Capítulo siguiente" : "Next chapter";
+
+        Bindings.Update();
+    }
+
+    private void WireViewModel()
+    {
+        ViewModel.OnHtmlReady += UpdateHtmlContent;
+        ViewModel.AnnotationsChanged += OnAnnotationsChanged;
+        ViewModel.RequestScrollToAnnotation += OnRequestScrollToAnnotation;
+
+        // El flyout de nota mantiene viva la barra flotante mientras se escribe.
+        NoteFlyout.Opening += (s, e) => ViewModel.IsNoteEditorOpen = true;
+        NoteFlyout.Closed += (s, e) => ViewModel.OnNoteEditorClosed();
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await EpubWebView.EnsureCoreWebView2Async();
+            var core = EpubWebView.CoreWebView2;
+            if (core != null)
+            {
+                core.WebMessageReceived += OnWebMessageReceived;
+                EpubWebView.NavigationCompleted += OnNavigationCompleted;
+            }
+            _isWebViewReady = true;
+
+            if (!string.IsNullOrEmpty(_pendingHtml))
+            {
+                EpubWebView.NavigateToString(_pendingHtml);
+                _pendingHtml = null;
+            }
+        }
+        catch
+        {
+            // Fallback si WebView2 runtime aún se está inicializando
+        }
+    }
+
+    private void UpdateHtmlContent(string html)
+    {
+        // Inyectar el chrome de anotaciones (CSS + JS) en el documento del motor.
+        string withChrome = InjectReaderChrome(html);
+
+        if (_isWebViewReady && EpubWebView.CoreWebView2 != null)
+        {
+            EpubWebView.NavigateToString(withChrome);
+        }
+        else
+        {
+            _pendingHtml = withChrome;
+        }
+    }
+
+    private static string InjectReaderChrome(string html)
+    {
+        if (string.IsNullOrEmpty(html)) return html;
+        string result = html;
+        if (result.Contains("</head>", StringComparison.OrdinalIgnoreCase))
+            result = result.Replace("</head>", ReaderScripts.HighlightCss + "</head>", StringComparison.OrdinalIgnoreCase);
+        else
+            result = ReaderScripts.HighlightCss + result;
+
+        if (result.Contains("</body>", StringComparison.OrdinalIgnoreCase))
+            result = result.Replace("</body>", ReaderScripts.ReaderJs + "</body>", StringComparison.OrdinalIgnoreCase);
+        else
+            result = result + ReaderScripts.ReaderJs;
+
+        return result;
+    }
+
+    // ------- Puente WebView2 -------
+
+    private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(args.WebMessageAsJson);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("type", out var typeEl)) return;
+            string? type = typeEl.GetString();
+
+            if (type == "selection")
+            {
+                bool empty = root.TryGetProperty("empty", out var e) && e.ValueKind == JsonValueKind.True;
+                string? text = root.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+                string? locator = root.TryGetProperty("locator", out var l) && l.ValueKind == JsonValueKind.Object ? l.GetRawText() : null;
+                ViewModel.HandleSelectionMessage(empty, text, locator);
+            }
+            else if (type == "annotate-click")
+            {
+                string? id = root.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+                if (!string.IsNullOrEmpty(id))
+                    ViewModel.IsAnnotationsPanelOpen = true;
+            }
+        }
+        catch
+        {
+            // mensaje no reconocido
+        }
+    }
+
+    private async void OnNavigationCompleted(WebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+    {
+        if (!args.IsSuccess) return;
+        await ApplyAnnotationsAsync();
+    }
+
+    private async void OnAnnotationsChanged()
+    {
+        await ApplyAnnotationsAsync();
+        await RunScript("window.clearSelection && window.clearSelection();");
+    }
+
+    private async void OnRequestScrollToAnnotation(string id)
+    {
+        // Esperar a que el (posible) cambio de capítulo re-renderice y re-aplique los resaltados.
+        await Task.Delay(320);
+        var a = ViewModel.Annotations.FirstOrDefault(x => x.Id == id);
+        if (a == null) return;
+
+        // Los resaltados y las notas tienen un <mark> en el texto; las citas puras no,
+        // así que para ellas hacemos scroll al bloque ancla (pidx).
+        bool hasMark = a.IsHighlight || !string.IsNullOrWhiteSpace(a.Note);
+        if (hasMark)
+        {
+            await RunScript($"window.scrollToAnnotation && window.scrollToAnnotation('{EscapeJs(id)}');");
+        }
+        else
+        {
+            var loc = AnnotationLocator.Parse(a.Locator);
+            if (loc != null && loc.Blocks.Count > 0)
+                await RunScript($"window.scrollToPidx && window.scrollToPidx({loc.Blocks[0].Pidx});");
+        }
+    }
+
+    private async Task ApplyAnnotationsAsync()
+    {
+        if (!_isWebViewReady || EpubWebView.CoreWebView2 == null) return;
+
+        var payload = ViewModel.ChapterMarkers
+            .Select(a => new { id = a.Id, colorKey = a.ColorKey, hasNote = !string.IsNullOrWhiteSpace(a.Note), locator = AnnotationLocator.Parse(a.Locator) })
+            .ToList();
+        string json = JsonSerializer.Serialize(payload);
+        await RunScript($"window.applyAnnotations && window.applyAnnotations({json});");
+    }
+
+    private async Task RunScript(string script)
+    {
+        if (_isWebViewReady && EpubWebView.CoreWebView2 != null)
+        {
+            try { await EpubWebView.CoreWebView2.ExecuteScriptAsync(script); }
+            catch { /* el script aún no está disponible */ }
+        }
+    }
+
+    private static string EscapeJs(string s) => s.Replace("\\", "\\\\").Replace("'", "\\'");
+
+    // ------- Controles existentes -------
+
+    private void OnChapterItemClicked(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is EpubSpineItem item)
+        {
+            _ = ViewModel.GoToChapterAsync(item);
+        }
+    }
+
+    private void OnThemeClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem item && int.TryParse(item.Tag?.ToString(), out var idx))
+        {
+            _ = ViewModel.SetThemeAsync(idx);
+        }
+    }
+
+    private void OnDecreaseFontSizeClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.ChangeFontSizeAsync(-2.0);
+    }
+
+    private void OnIncreaseFontSizeClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.ChangeFontSizeAsync(2.0);
+    }
+
+    private void OnPreviousChapterClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.PreviousChapterAsync();
+    }
+
+    private void OnNextChapterClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.NextChapterAsync();
+    }
+
+    private void OnCloseClicked(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.CloseAsync();
+    }
+
+    private void OnSearchQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        FindText(sender.Text, backwards: false);
+    }
+
+    private void OnFindNextClicked(object sender, RoutedEventArgs e)
+    {
+        FindText(ChapterSearchBox.Text, backwards: false);
+    }
+
+    private void OnFindPrevClicked(object sender, RoutedEventArgs e)
+    {
+        FindText(ChapterSearchBox.Text, backwards: true);
+    }
+
+    private async void FindText(string? query, bool backwards)
+    {
+        if (string.IsNullOrWhiteSpace(query) || !_isWebViewReady || EpubWebView.CoreWebView2 == null) return;
+
+        string escaped = query.Replace("\\", "\\\\").Replace("'", "\\'");
+        string script = $"window.find('{escaped}', false, {(backwards ? "true" : "false")}, true, false, false, false);";
+        await EpubWebView.CoreWebView2.ExecuteScriptAsync(script);
+    }
+
+    // ------- Barra de selección (resaltar / nota / citar) -------
+
+    private async void OnColorClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string color)
+            await ViewModel.AddHighlightAsync(color);
+    }
+
+    private async void OnCiteClicked(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.SaveCitationAsync();
+    }
+
+    private async void OnDismissSelectionClicked(object sender, RoutedEventArgs e)
+    {
+        ViewModel.DismissSelection();
+        await RunScript("window.clearSelection && window.clearSelection();");
+    }
+
+    private async void OnNoteSaveClicked(object sender, RoutedEventArgs e)
+    {
+        string note = NoteTextBox.Text?.Trim() ?? string.Empty;
+        if (note.Length > 0)
+            await ViewModel.AddNoteAsync(note);
+        NoteTextBox.Text = string.Empty;
+        if (NoteFlyout != null) NoteFlyout.Hide();
+    }
+
+    private void OnNoteCancelClicked(object sender, RoutedEventArgs e)
+    {
+        NoteTextBox.Text = string.Empty;
+        if (NoteFlyout != null) NoteFlyout.Hide();
+    }
+
+    // ------- Panel de citas y notas -------
+
+    private void OnToggleAnnotationsClicked(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ToggleAnnotationsPanel();
+    }
+
+    private void OnJumpClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string id)
+            _ = ViewModel.JumpToAnnotationAsync(id);
+    }
+
+    private void OnDeleteClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string id)
+            _ = ViewModel.DeleteAnnotationAsync(id);
+    }
+
+    private void OnCopyClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string id)
+        {
+            var a = ViewModel.Annotations.FirstOrDefault(x => x.Id == id);
+            if (a != null) CopyToClipboard(ViewModel.FormatCitation(a));
+        }
+    }
+
+    private void OnCopyAllClicked(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Annotations.Count == 0) return;
+        CopyToClipboard(ViewModel.BuildMarkdownExport());
+    }
+
+    private async void OnExportClicked(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Annotations.Count == 0) return;
+
+        var picker = new FileSavePicker();
+        picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+        picker.FileTypeChoices.Add("Markdown", new List<string> { ".md" });
+        picker.SuggestedFileName = $"{ViewModel.Title} - anotaciones";
+
+        var hwnd = MainWindow.Instance.WindowHandle;
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        StorageFile? file = await picker.PickSaveFileAsync();
+        if (file != null)
+        {
+            await FileIO.WriteTextAsync(file, ViewModel.BuildMarkdownExport());
+        }
+    }
+
+    private static void CopyToClipboard(string text)
+    {
+        var package = new DataPackage();
+        package.SetText(text);
+        Clipboard.SetContent(package);
+        Clipboard.Flush();
+    }
+}

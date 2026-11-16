@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="MangaReader.UI.Views.MangaDetailView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:MangaReader.Domain.Models"
+    xmlns:vm="using:MangaReader.UI.ViewModels"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <Style x:Key="MangaOptionButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource AppTextPrimaryBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="{ThemeResource AppBackgroundBrush}">
+        <ScrollViewer x:Name="DetailScroller" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+
+                <!-- ==================== HERO INMERSIVO A ANCHO COMPLETO ==================== -->
+                <Grid Height="500">
+                    <!-- Arte ambiental: portada del perfil desenfocada -->
+                    <Image Source="{x:Bind ViewModel.ProfileCoverPath, Mode=OneWay, Converter={StaticResource BackdropBlurSource}}"
+                           Stretch="UniformToFill" Opacity="0.60" />
+
+                    <!-- Velo inferior -->
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#000F1115" Offset="0" />
+                                <GradientStop Color="#730F1115" Offset="0.55" />
+                                <GradientStop Color="#E60F1115" Offset="1" />
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <!-- Velo lateral izquierdo -->
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#8C0F1115" Offset="0" />
+                                <GradientStop Color="#400F1115" Offset="0.5" />
+                                <GradientStop Color="#0A0F1115" Offset="1" />
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+
+                    <Grid Padding="28,18,28,24">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Fila 1: Badges -->
+                        <Grid Grid.Row="0">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                                <Button x:Name="BackButton" Click="OnBackClicked"
+                                        Background="#CC1A1C20" Foreground="{ThemeResource HeroTextPrimaryBrush}"
+                                        BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="10,4">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon Glyph="&#xE76B;" FontSize="10" />
+                                        <TextBlock x:Name="BackButtonText" Text="Volver" FontSize="11" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Border Background="#0078d4" CornerRadius="12" Padding="10,4" VerticalAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.IsLastSession, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Ellipse Width="6" Height="6" Fill="#a3c9ff" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SessionBadgeText" Text="ÚLTIMA SESIÓN" FontSize="10" FontWeight="Bold" Foreground="White" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="#E6282A2E" CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.Current.Format, Mode=OneWay, Converter={StaticResource FormatToBadge}}"
+                                               FontSize="10" FontWeight="Bold" Foreground="{ThemeResource HeroTextPrimaryBrush}" />
+                                </Border>
+
+                                <Border Background="#E6282A2E" CornerRadius="12" Padding="10,4" VerticalAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.Current.Genre, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
+                                    <TextBlock Text="{x:Bind ViewModel.Current.Genre, Mode=OneWay}"
+                                               FontSize="10" FontWeight="Bold" Foreground="{ThemeResource HeroAccentBrush}" />
+                                </Border>
+
+                                <!-- Tiempo registrado (badge ámbar) -->
+                                <Border Background="#E6282A2E" CornerRadius="12" Padding="10,4" VerticalAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.ReadingTimeText, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon Glyph="&#xE823;" FontSize="10" Foreground="{ThemeResource HeroAmberBrush}" />
+                                        <TextBlock Text="{x:Bind ViewModel.ReadingTimeText, Mode=OneWay}"
+                                                   FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource HeroAmberBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Indicador de almacenamiento derecha -->
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xEDA2;" FontSize="12" Foreground="{ThemeResource HeroAccentBrush}" />
+                                <TextBlock x:Name="LocalCacheText" Text="Caché local" FontSize="10" Foreground="{ThemeResource HeroTextMutedBrush}" />
+                                <TextBlock Text="•" FontSize="10" Foreground="{ThemeResource HeroTextMutedBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.SeriesFileSizeText, Mode=OneWay}" FontSize="10"
+                                           Foreground="{ThemeResource HeroTextMutedBrush}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Fila 2: Perfil de la serie -->
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" MaxWidth="720" HorizontalAlignment="Left" Spacing="6" Margin="0,18">
+                            <!-- Autor / Editorial -->
+                            <StackPanel Orientation="Horizontal" Spacing="8"
+                                          Visibility="{x:Bind ViewModel.ProfileAuthor, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
+                                <FontIcon Glyph="&#xE8FD;" FontSize="14" Foreground="{ThemeResource HeroAccentBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.ProfileAuthor, Mode=OneWay, Converter={StaticResource UpperConverter}}"
+                                           FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource HeroAccentBrush}" CharacterSpacing="60" />
+                            </StackPanel>
+
+                            <!-- Título de la serie -->
+                            <TextBlock Text="{x:Bind ViewModel.ProfileTitle, Mode=OneWay}" FontSize="36" FontWeight="Bold"
+                                       Foreground="{ThemeResource HeroTextPrimaryBrush}" TextTrimming="CharacterEllipsis" MaxLines="2"
+                                       CharacterSpacing="-10" LineHeight="44" />
+
+                            <!-- Descripción -->
+                            <TextBlock Text="{x:Bind ViewModel.ProfileDescription, Mode=OneWay}" FontSize="15" LineHeight="22"
+                                       Foreground="{ThemeResource HeroTextSecondaryBrush}" TextWrapping="Wrap" MaxLines="3"
+                                       TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                                       Visibility="{x:Bind ViewModel.ProfileDescription, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+
+                            <!-- Resumen de capítulos poseídos -->
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0"
+                                          Visibility="{x:Bind ViewModel.ChaptersSummaryText, Mode=OneWay, Converter={StaticResource StringToVisibility}}">
+                                <FontIcon Glyph="&#xE8A1;" FontSize="12" Foreground="{ThemeResource HeroTextMutedBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.ChaptersSummaryText, Mode=OneWay}" FontSize="12"
+                                           Foreground="{ThemeResource HeroTextSecondaryBrush}" />
+                                <TextBlock Text="•" FontSize="12" Foreground="{ThemeResource HeroTextMutedBrush}"
+                                           Visibility="{x:Bind ViewModel.SeriesProgressText, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                                <TextBlock Text="{x:Bind ViewModel.SeriesProgressText, Mode=OneWay}" FontSize="12"
+                                           Foreground="{ThemeResource HeroTextSecondaryBrush}"
+                                           Visibility="{x:Bind ViewModel.SeriesProgressText, Mode=OneWay, Converter={StaticResource StringToVisibility}}" />
+                            </StackPanel>
+
+                            <!-- Progreso del capítulo actual -->
+                            <Border Background="#CC1E2024" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1"
+                                    CornerRadius="20" Padding="16,10" Margin="0,12,0,0"
+                                    Visibility="{x:Bind ViewModel.HasReadingProgress, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <StackPanel Spacing="6">
+                                    <Grid>
+                                        <TextBlock Text="{x:Bind ViewModel.ChapterProgressText, Mode=OneWay}" FontSize="12" FontWeight="Bold"
+                                                   Foreground="{ThemeResource HeroAccentBrush}" HorizontalAlignment="Left" />
+                                        <TextBlock Text="{x:Bind ViewModel.ProgressDetailText, Mode=OneWay}" FontSize="11"
+                                                   Foreground="{ThemeResource HeroTextMutedBrush}" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <ProgressBar Value="{x:Bind ViewModel.Current.ReadingPosition, Mode=OneWay}" Minimum="0" Maximum="100"
+                                                 Height="4" CornerRadius="2" Background="#1FFFFFFF" BorderThickness="0">
+                                        <ProgressBar.Foreground>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#0078d4" Offset="0" />
+                                                <GradientStop Color="#a3c9ff" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </ProgressBar.Foreground>
+                                    </ProgressBar>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Fila 3: Acciones + mini shelf -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                                <Button Click="OnOpenClicked" Background="#0078d4" Foreground="White" BorderThickness="0"
+                                        CornerRadius="8" Padding="22,12">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE768;" FontSize="14" />
+                                        <TextBlock Text="{x:Bind ViewModel.ActionLabel, Mode=OneWay}" FontSize="13" FontWeight="Bold" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="OnScrollToChaptersClicked" Background="#E6282A2E" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="14,12">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE8FD;" FontSize="13" Foreground="{ThemeResource HeroTextPrimaryBrush}" />
+                                        <TextBlock x:Name="BtnScrollChaptersText" Text="Capítulos" FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource HeroTextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="OnScrollToDetailsClicked" Background="#E6282A2E" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="14,12">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE946;" FontSize="13" Foreground="{ThemeResource HeroTextPrimaryBrush}" />
+                                        <TextBlock x:Name="BtnScrollDetailsText" Text="Detalles" FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource HeroTextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="OnToggleFavoriteClicked" Background="#E6282A2E" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="12,12" ToolTipService.ToolTip="Favorito">
+                                    <FontIcon Glyph="{x:Bind ViewModel.Current.IsFavorite, Mode=OneWay, Converter={StaticResource BoolToHeartConverter}}"
+                                              FontSize="15" Foreground="{ThemeResource HeroAmberBrush}" />
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" x:Name="MiniShelfHost" Orientation="Horizontal" Spacing="6"
+                                        VerticalAlignment="Bottom" HorizontalAlignment="Right" />
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- ==================== CAPÍTULOS POSEÍDOS ==================== -->
+                <StackPanel x:Name="ChaptersSection" Margin="28,24,28,0" Spacing="12" Visibility="Collapsed">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Border Width="4" Height="20" CornerRadius="2" Background="#0078d4" />
+                            <TextBlock x:Name="ChaptersSectionHeader" Text="Capítulos" FontSize="18" FontWeight="Bold"
+                                       Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <Border Background="#220078d4" CornerRadius="10" Padding="8,2" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind ViewModel.TotalChaptersOwned, Mode=OneWay}" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource AppAccentTextBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="ChaptersSectionSubtitle" Text="Toca un capítulo para abrirlo en el lector" FontSize="11"
+                                   Foreground="{ThemeResource AppTextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <StackPanel x:Name="ChaptersHost" Spacing="8" />
+                </StackPanel>
+
+                <!-- ==================== ESPECIFICACIONES + OPCIONES ==================== -->
+                <Grid x:Name="SpecsSection" Margin="28,22,28,40" ColumnSpacing="22">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="360" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Ficha técnica -->
+                    <Border Grid.Column="0" Background="{ThemeResource AppCardBackgroundBrush}"
+                            BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="24">
+                        <StackPanel Spacing="14">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Border Width="4" Height="20" CornerRadius="2" Background="#0078d4" />
+                                    <TextBlock x:Name="SeriesDetailsHeader" Text="Detalles de la serie" FontSize="18" FontWeight="Bold"
+                                               Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                </StackPanel>
+                                <Border Background="#220078d4" CornerRadius="8" Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.Current.Format, Mode=OneWay, Converter={StaticResource FormatToBadge}}"
+                                               FontSize="10" FontWeight="Bold" Foreground="{ThemeResource AppAccentTextBrush}" />
+                                </Border>
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.InfoRows, Mode=OneWay}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DetailRow">
+                                        <Grid Padding="2,7" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="0,0,0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{x:Bind Label}" FontSize="12"
+                                                       Foreground="{ThemeResource AppTextMutedBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{x:Bind Value}" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{ThemeResource AppTextPrimaryBrush}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="12" Foreground="{ThemeResource AppTextMutedBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.Current.FilePath, Mode=OneWay}" FontSize="10"
+                                           Foreground="{ThemeResource AppTextMutedBrush}" TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{x:Bind ViewModel.Current.FilePath, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Opciones -->
+                    <StackPanel Grid.Column="1" Spacing="14">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Border Width="4" Height="20" CornerRadius="2" Background="#d97707" />
+                            <TextBlock x:Name="OptionsHeader" Text="Opciones" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        </StackPanel>
+
+                        <Border Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                                BorderThickness="1" CornerRadius="16" Padding="10">
+                            <StackPanel Spacing="2">
+                                <Button Click="OnSearchCoverClicked" Style="{StaticResource MangaOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE774;" FontSize="14" Foreground="#0078d4" Width="20" />
+                                        <TextBlock x:Name="OptSearchCoverText" Text="Buscar portada en línea" FontSize="13" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="OnPickCoverClicked" Style="{StaticResource MangaOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xEB9F;" FontSize="14" Foreground="#0078d4" Width="20" />
+                                        <TextBlock x:Name="OptPickCoverText" Text="Elegir portada propia" FontSize="13" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="OnResetProgressClicked" Style="{StaticResource MangaOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE895;" FontSize="14" Foreground="{ThemeResource AppWarnTextBrush}" Width="20" />
+                                        <TextBlock x:Name="OptResetProgressText" Text="Marcar como no leído" FontSize="13" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="OnToggleFavoriteClicked" Style="{StaticResource MangaOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xEB51;" FontSize="14" Foreground="#ff5a5a" Width="20" />
+                                        <TextBlock x:Name="OptFavoriteText" Text="Alternar favorito" FontSize="13" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
+                                BorderThickness="1" CornerRadius="16" Padding="10">
+                            <StackPanel Spacing="2">
+                                <Button Click="OnHideClicked" Style="{StaticResource MangaOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xEDF8;" FontSize="14" Foreground="{ThemeResource AppTextSecondaryBrush}" Width="20" />
+                                        <TextBlock x:Name="OptHideText" Text="Ocultar de la biblioteca" FontSize="13" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="OnDeleteClicked" Style="{StaticResource MangaOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="14" Foreground="{ThemeResource AppDangerTextBrush}" Width="20" />
+                                        <TextBlock x:Name="OptDeleteText" Text="Eliminar de la biblioteca" FontSize="13" Foreground="{ThemeResource AppDangerTextBrush}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

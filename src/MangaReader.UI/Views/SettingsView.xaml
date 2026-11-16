@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="MangaReader.UI.Views.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:MangaReader.Domain.Models"
+    mc:Ignorable="d">
+
+    <ScrollViewer Padding="32,24,32,32">
+        <StackPanel MaxWidth="800" HorizontalAlignment="Left" Spacing="24">
+            <TextBlock x:Name="SettingsMainTitle" Text="Configuración" FontSize="28" FontWeight="SemiBold" />
+
+            <!-- Sección 0: Idioma / Language -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsLangHeader" Text="Idioma / Language" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsLangDesc" Text="Selecciona el idioma de la aplicación / Select display language."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+
+                    <RadioButtons SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}"
+                                  SelectionChanged="OnLanguageSelectionChanged">
+                        <RadioButton x:Name="RbLangSystem" Content="Seguir el idioma de Windows (Automático)" Tag="0" />
+                        <RadioButton x:Name="RbLangSpanish" Content="Español (Spanish)" Tag="1" />
+                        <RadioButton x:Name="RbLangEnglish" Content="English" Tag="2" />
+                    </RadioButtons>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 1: Tema visual -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsThemeHeader" Text="Aspecto y Tema" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsThemeDesc" Text="Sincroniza el tema visual entre la biblioteca y ambos lectores (manga y libros)."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+
+                    <RadioButtons SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}"
+                                  SelectionChanged="OnThemeSelectionChanged">
+                        <RadioButton x:Name="RbThemeSystem" Content="Seguir el tema de Windows (Automático)" Tag="0" />
+                        <RadioButton x:Name="RbThemeLight" Content="Modo Claro" Tag="1" />
+                        <RadioButton x:Name="RbThemeDark" Content="Modo Oscuro" Tag="2" />
+                    </RadioButtons>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 2: Detección y Carpetas supervisadas -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="SettingsWatchedHeader" Text="Carpetas Supervisadas" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock x:Name="SettingsWatchedDesc" Text="La aplicación solo examina las carpetas locales que tú autorices expresamente."
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Click="OnAddWatchedFolderClicked">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE710;" FontSize="12" />
+                                <TextBlock x:Name="SettingsAddFolderText" Text="Añadir carpeta" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Mensaje si no hay carpetas supervisadas -->
+                    <Border Visibility="{x:Bind ViewModel.HasWatchedFolders, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                            Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="16" CornerRadius="6">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="SettingsNoWatchedText" Text="No hay carpetas supervisadas configuradas. Haz clic en 'Añadir carpeta' para que la app indexe cómics y libros automáticamente."
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Lista de carpetas -->
+                    <ListView Visibility="{x:Bind ViewModel.HasWatchedFolders, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                              ItemsSource="{x:Bind ViewModel.WatchedFolders, Mode=OneWay}" SelectionMode="None">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="models:WatchedFolder">
+                                <Grid Padding="0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{x:Bind Path}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind LastScanned, Mode=OneWay}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" FontSize="11" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Margin="8,0" Content="{x:Bind IsPaused, Mode=OneWay, Converter={StaticResource BoolToPauseTextConverter}}"
+                                            Click="OnTogglePauseFolderClicked" Tag="{x:Bind}" />
+                                    <Button Grid.Column="2" Content="Eliminar" Click="OnDeleteFolderClicked" Tag="{x:Bind}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <!-- Panel de Escaneo bajo demanda -->
+                    <StackPanel Spacing="8" Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="12" CornerRadius="6">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button Click="OnStartScanClicked" IsEnabled="{x:Bind ViewModel.IsScanning, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                                    <TextBlock x:Name="SettingsScanNowText" Text="Escanear carpetas ahora" />
+                                </StackPanel>
+                            </Button>
+                            <Button Click="OnCancelScanClicked" Visibility="{x:Bind ViewModel.IsScanning, Mode=OneWay}">
+                                <TextBlock x:Name="SettingsCancelScanText" Text="Cancelar escaneo" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Text="{x:Bind ViewModel.ScanStatusText, Mode=OneWay}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 3: Exclusiones de archivos y extensiones -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsExclusionsHeader" Text="Exclusiones de Escaneo" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsExclusionsDesc" Text="Omite rutas concretas o extensiones que no deseas importar en la biblioteca."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="SettingsExclusionBox" Grid.Column="0" PlaceholderText="Ej: .tmp o D:\Comics\Privado"
+                                 Text="{x:Bind ViewModel.NewExclusionPattern, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="1" SelectedIndex="{x:Bind ViewModel.NewExclusionType, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                            <ComboBoxItem x:Name="SettingsExclusionTypeFolder" Content="Carpeta" />
+                            <ComboBoxItem x:Name="SettingsExclusionTypeFile" Content="Archivo" />
+                            <ComboBoxItem x:Name="SettingsExclusionTypeExt" Content="Extensión" />
+                        </ComboBox>
+                        <Button x:Name="SettingsAddExclusionBtn" Grid.Column="2" Content="Añadir exclusión" Click="OnAddExclusionClicked" />
+                    </Grid>
+
+                    <Border Visibility="{x:Bind ViewModel.HasExcludedPatterns, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                            Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="12" CornerRadius="6">
+                        <TextBlock x:Name="SettingsNoExclusionsText" Text="No hay reglas de exclusión configuradas." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                    </Border>
+
+                    <ListView Visibility="{x:Bind ViewModel.HasExcludedPatterns, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                              ItemsSource="{x:Bind ViewModel.ExcludedPatterns, Mode=OneWay}" SelectionMode="None">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="models:ExcludedPattern">
+                                <Grid Padding="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Pattern}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="Quitar" Click="OnDeleteExclusionClicked" Tag="{x:Bind}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 4: Elementos ocultos -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsHiddenHeader" Text="Elementos Ocultos de la Biblioteca" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsHiddenDesc" Text="Los elementos ocultos permanecen en el disco sin eliminarse. Puedes restaurarlos en cualquier momento."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+
+                    <Border Visibility="{x:Bind ViewModel.HasHiddenBooks, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                            Background="{ThemeResource LayerFillColorDefaultBrush}" Padding="12" CornerRadius="6">
+                        <TextBlock x:Name="SettingsNoHiddenText" Text="No hay elementos ocultos en la biblioteca." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                    </Border>
+
+                    <ListView Visibility="{x:Bind ViewModel.HasHiddenBooks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                              ItemsSource="{x:Bind ViewModel.HiddenBooks, Mode=OneWay}" SelectionMode="None">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="models:Book">
+                                <Grid Padding="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1" Content="Restaurar a biblioteca" Click="OnRestoreHiddenBookClicked" Tag="{x:Bind}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 5: Copia de seguridad y persistencia -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsBackupHeader" Text="Copia de Seguridad y Privacidad" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsBackupDesc" Text="La base de datos SQLite y las portadas se almacenan 100% de forma local. No hay telemetría ni servidores remotos."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Click="OnExportBackupClicked">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE78C;" FontSize="13" />
+                                <TextBlock x:Name="SettingsExportBackupText" Text="Exportar copia de seguridad (JSON)" />
+                            </StackPanel>
+                        </Button>
+                        <Button Click="OnImportBackupClicked">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8B5;" FontSize="13" />
+                                <TextBlock x:Name="SettingsImportBackupText" Text="Restaurar copia de seguridad" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 6: Integración con Windows ('Abrir con...') -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsWinIntegrationHeader" Text="Integración con Windows ('Abrir con...')" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsWinIntegrationDesc" Text="Registra Yomu en Windows para que puedas hacer clic derecho en cualquier cómic, manga o libro y abrirlo directamente desde el Explorador de Archivos sin permisos de administrador."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Click="OnRegisterWindowsClicked">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE737;" FontSize="13" />
+                                <TextBlock x:Name="SettingsWinIntegrationBtnText" Text="Vincular con 'Abrir con...' de Windows" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="WindowsIntegrationStatusText" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Sección 7: Mantenimiento y Reinicio de la Biblioteca -->
+            <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="SettingsMaintenanceHeader" Text="Mantenimiento y Reinicio" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsMaintenanceDesc" Text="Si escaneaste por error una carpeta con demasiados archivos (como Descargas) o deseas comenzar de cero, puedes restablecer la biblioteca y portadas locales por completo."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+
+                    <Button Background="#d83b01" Foreground="White" Click="OnResetDatabaseClicked">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                            <TextBlock x:Name="SettingsResetDbBtnText" Text="Reiniciar base de datos de la biblioteca" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

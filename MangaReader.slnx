@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MangaReader.Domain/MangaReader.Domain.csproj" />
+    <Project Path="src/MangaReader.Engines/MangaReader.Engines.csproj" />
+    <Project Path="src/MangaReader.Infrastructure/MangaReader.Infrastructure.csproj" />
+    <Project Path="src/MangaReader.UI/MangaReader.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MangaReader.Tests/MangaReader.Tests.csproj" />
+  </Folder>
+</Solution>
