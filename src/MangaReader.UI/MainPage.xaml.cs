@@ -370,6 +370,7 @@ public sealed partial class MainPage : Page
         if (TopBarOpenFileButton != null) ToolTipService.SetToolTip(TopBarOpenFileButton, loc["TopBar_OpenFileToolTip"]);
         if (SuggestionsButtonText != null) SuggestionsButtonText.Text = loc["TopBar_Suggestions"];
         if (SuggestionsButton != null) ToolTipService.SetToolTip(SuggestionsButton, loc["TopBar_SuggestionsToolTip"]);
+        if (TopBarOfflineBadgeText != null) TopBarOfflineBadgeText.Text = loc["TopBar_OfflineBadge"];
         if (ThemeButtonLabel != null) ThemeButtonLabel.Text = loc["TopBar_Theme"];
         if (NavHeaderText != null) NavHeaderText.Text = loc["Nav_Header"];
         if (NavHomeItem != null) NavHomeItem.Content = loc["Nav_Home"];
