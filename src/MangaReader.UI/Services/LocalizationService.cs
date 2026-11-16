@@ -96,8 +96,8 @@ public sealed class LocalizationService
         ["TopBar_SearchPlaceholder"] = "Buscar manga, autor o libro...",
         ["TopBar_OpenFile"] = "Abrir archivo",
         ["TopBar_OpenFileToolTip"] = "Abrir un archivo manga o libro directamente sin tener que escanear carpetas",
-        ["TopBar_Suggestions"] = "Sugerencias",
-        ["TopBar_SuggestionsToolTip"] = "Consejos y sugerencias de organización",
+        ["TopBar_Suggestions"] = "Sugerencias y Bugs",
+        ["TopBar_SuggestionsToolTip"] = "Enviar sugerencias, reportar errores o ver consejos de uso",
         ["TopBar_OfflineBadge"] = "100% Offline",
         ["TopBar_Theme"] = "Tema",
         ["TopBar_ThemeToolTip"] = "Cambiar tema visual (Auto/Claro/Oscuro)",
@@ -275,8 +275,13 @@ public sealed class LocalizationService
 
         // Sugerencias / Suggestions Dialog
         ["Suggestions_WelcomeTitle"] = "¡Bienvenido a Yomu! 📚",
-        ["Suggestions_TipsTitle"] = "Sugerencias y Consejos 💡",
-        ["Suggestions_Intro"] = "Aquí tienes algunas recomendaciones para aprovechar al máximo Yomu:",
+        ["Suggestions_TipsTitle"] = "Sugerencias, Reportes y Consejos 💡",
+        ["Suggestions_Intro"] = "Envía tus comentarios directamente o consulta las recomendaciones de uso:",
+        ["Suggestions_FeedbackTitle"] = "📬 Enviar sugerencias o reportar un bug",
+        ["Suggestions_FeedbackDesc"] = "¿Tienes una sugerencia de mejora o encontraste algún error? Envía un correo directamente a emanuelrojasrivas@gmail.com.",
+        ["Suggestions_FeedbackBtn"] = "Enviar correo a Emanuel",
+        ["Suggestions_FeedbackCopyBtn"] = "Copiar email",
+        ["Suggestions_FeedbackCopied"] = "✓ Correo copiado",
         ["Suggestions_Opt1Title"] = "📁 1. Carpetas organizadas con escaneo automático",
         ["Suggestions_Opt1Desc"] = "Crea carpetas dedicadas para Manga y Libros. La aplicación las supervisará proactivamente como un launcher de videojuegos: todo archivo nuevo que guardes o descargues allí se añadirá solo.",
         ["Suggestions_Opt1Button"] = "Crear y supervisar carpetas recomendadas",
@@ -290,6 +295,10 @@ public sealed class LocalizationService
         ["Settings_SupportHeader"] = "Apoyar al desarrollador",
         ["Settings_SupportDesc"] = "Yomu es una aplicación gratuita y de código abierto. Si disfrutas de la experiencia de lectura, puedes apoyar el desarrollo continuo en Ko-fi.",
         ["Settings_SupportBtn"] = "Apoyar al desarrollador en Ko-fi",
+        ["Settings_FeedbackHeader"] = "Sugerencias y Reporte de Errores",
+        ["Settings_FeedbackDesc"] = "¿Encontraste algún fallo o tienes una idea para mejorar Yomu? Envíanos un correo a emanuelrojasrivas@gmail.com para implementarlo en las próximas actualizaciones.",
+        ["Settings_FeedbackBtn"] = "Enviar sugerencia o bug",
+        ["Settings_CopyEmailBtn"] = "Copiar correo",
         ["Suggestions_CloseBtn"] = "Entendido"
     };
 
@@ -301,8 +310,8 @@ public sealed class LocalizationService
         ["TopBar_SearchPlaceholder"] = "Search manga, author, or book...",
         ["TopBar_OpenFile"] = "Open file",
         ["TopBar_OpenFileToolTip"] = "Open a manga or book file directly without scanning folders",
-        ["TopBar_Suggestions"] = "Tips",
-        ["TopBar_SuggestionsToolTip"] = "Organization tips and hints",
+        ["TopBar_Suggestions"] = "Feedback & Bugs",
+        ["TopBar_SuggestionsToolTip"] = "Send suggestions, report bugs, or view tips",
         ["TopBar_OfflineBadge"] = "100% Offline",
         ["TopBar_Theme"] = "Theme",
         ["TopBar_ThemeToolTip"] = "Change visual theme (Auto/Light/Dark)",
@@ -480,8 +489,13 @@ public sealed class LocalizationService
 
         // Sugerencias / Suggestions Dialog
         ["Suggestions_WelcomeTitle"] = "Welcome to Yomu! 📚",
-        ["Suggestions_TipsTitle"] = "Tips & Hints 💡",
-        ["Suggestions_Intro"] = "Here are a few tips to get the most out of Yomu:",
+        ["Suggestions_TipsTitle"] = "Feedback, Bug Reports & Tips 💡",
+        ["Suggestions_Intro"] = "Send feedback directly or explore usage recommendations:",
+        ["Suggestions_FeedbackTitle"] = "📬 Send suggestions or report a bug",
+        ["Suggestions_FeedbackDesc"] = "Have a feature suggestion or found an issue? Send an email directly to emanuelrojasrivas@gmail.com.",
+        ["Suggestions_FeedbackBtn"] = "Send email to Emanuel",
+        ["Suggestions_FeedbackCopyBtn"] = "Copy email",
+        ["Suggestions_FeedbackCopied"] = "✓ Email copied",
         ["Suggestions_Opt1Title"] = "📁 1. Organized folders with automatic scanning",
         ["Suggestions_Opt1Desc"] = "Create dedicated folders for Manga and Books. The app will actively watch them like a game launcher: any new file you save or download there will be added automatically.",
         ["Suggestions_Opt1Button"] = "Create & watch recommended folders",
@@ -495,6 +509,10 @@ public sealed class LocalizationService
         ["Settings_SupportHeader"] = "Support the developer",
         ["Settings_SupportDesc"] = "Yomu is a free and open-source application. If you enjoy the reading experience, you can support ongoing development on Ko-fi.",
         ["Settings_SupportBtn"] = "Support the developer on Ko-fi",
+        ["Settings_FeedbackHeader"] = "Suggestions & Bug Reporting",
+        ["Settings_FeedbackDesc"] = "Found a bug or have an idea to improve Yomu? Send an email to emanuelrojasrivas@gmail.com so we can address it in upcoming updates.",
+        ["Settings_FeedbackBtn"] = "Send suggestion or bug",
+        ["Settings_CopyEmailBtn"] = "Copy email",
         ["Suggestions_CloseBtn"] = "Got it"
     };
 }

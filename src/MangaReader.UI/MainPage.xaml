@@ -74,12 +74,12 @@
                         </StackPanel>
                     </Button>
 
-                    <!-- Botón de Sugerencias -->
+                    <!-- Botón de Sugerencias y Bugs -->
                     <Button x:Name="SuggestionsButton" Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center" Click="OnSuggestionsButtonClick" ToolTipService.ToolTip="Consejos y sugerencias de organización">
+                            CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center" Click="OnSuggestionsButtonClick" ToolTipService.ToolTip="Enviar sugerencias, reportar errores o ver consejos de uso">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE782;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
-                            <TextBlock x:Name="SuggestionsButtonText" Text="Sugerencias" FontSize="11" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE715;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SuggestionsButtonText" Text="Sugerencias y Bugs" FontSize="11" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 

@@ -408,6 +408,79 @@ public sealed partial class MainPage : Page
         };
         panel.Children.Add(introText);
 
+        // Opción 0: Enviar sugerencias o reportar un error
+        var feedbackCard = new Border
+        {
+            Background = Application.Current.Resources.TryGetValue("AppCardBackgroundBrush", out var fBg) && fBg is Brush fb ? fb : new SolidColorBrush(Color.FromArgb(255, 22, 26, 34)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 0, 120, 212)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14)
+        };
+        var feedbackStack = new StackPanel { Spacing = 8 };
+        var fbHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        fbHeader.Children.Add(new FontIcon { Glyph = "\uE715", FontSize = 16, Foreground = new SolidColorBrush(Color.FromArgb(255, 0, 120, 212)) });
+        fbHeader.Children.Add(new TextBlock
+        {
+            Text = loc["Suggestions_FeedbackTitle"],
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            FontSize = 14
+        });
+        feedbackStack.Children.Add(fbHeader);
+
+        feedbackStack.Children.Add(new TextBlock
+        {
+            Text = loc["Suggestions_FeedbackDesc"],
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            Foreground = Application.Current.Resources.TryGetValue("TextFillColorSecondaryBrush", out var secBrush) && secBrush is Brush sb ? sb : new SolidColorBrush(Color.FromArgb(255, 160, 160, 160))
+        });
+
+        var fbButtonRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+
+        var sendEmailBtn = new Button
+        {
+            Background = new SolidColorBrush(Color.FromArgb(255, 0, 120, 212)),
+            Foreground = new SolidColorBrush(Colors.White),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12, 6, 12, 6)
+        };
+        var sendEmailContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        sendEmailContent.Children.Add(new FontIcon { Glyph = "\uE715", FontSize = 12, Foreground = new SolidColorBrush(Colors.White) });
+        sendEmailContent.Children.Add(new TextBlock { Text = loc["Suggestions_FeedbackBtn"], FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        sendEmailBtn.Content = sendEmailContent;
+
+        sendEmailBtn.Click += async (s, e) =>
+        {
+            await FeedbackService.SendFeedbackEmailAsync();
+        };
+        fbButtonRow.Children.Add(sendEmailBtn);
+
+        var copyEmailBtn = new Button
+        {
+            Background = Application.Current.Resources.TryGetValue("AppSubtleBackgroundBrush", out var sBg) && sBg is Brush sub ? sub : new SolidColorBrush(Color.FromArgb(255, 30, 36, 46)),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12, 6, 12, 6)
+        };
+        var copyBtnText = new TextBlock { Text = loc["Suggestions_FeedbackCopyBtn"], FontSize = 12 };
+        var copyBtnContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        copyBtnContent.Children.Add(new FontIcon { Glyph = "\uE8C8", FontSize = 12 });
+        copyBtnContent.Children.Add(copyBtnText);
+        copyEmailBtn.Content = copyBtnContent;
+
+        copyEmailBtn.Click += async (s, e) =>
+        {
+            FeedbackService.CopyEmailToClipboard();
+            copyBtnText.Text = loc["Suggestions_FeedbackCopied"];
+            await Task.Delay(2000);
+            copyBtnText.Text = loc["Suggestions_FeedbackCopyBtn"];
+        };
+        fbButtonRow.Children.Add(copyEmailBtn);
+
+        feedbackStack.Children.Add(fbButtonRow);
+        feedbackCard.Child = feedbackStack;
+        panel.Children.Add(feedbackCard);
+
         // Opción 1: Crear carpetas dedicadas recomendadas
         var folderCard = new Border
         {

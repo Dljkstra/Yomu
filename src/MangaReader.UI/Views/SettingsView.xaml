@@ -315,6 +315,29 @@
                             </StackPanel>
                         </Button>
                     </StackPanel>
+
+                    <MenuFlyoutSeparator />
+
+                    <!-- Sugerencias y Reporte de Bugs -->
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="SettingsFeedbackHeader" Text="Sugerencias y Reporte de Errores" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SettingsFeedbackDesc" Text="¿Encontraste algún fallo o tienes una idea para mejorar Yomu? Envíanos un correo a emanuelrojasrivas@gmail.com para implementarlo en las próximas actualizaciones."
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Click="OnSendFeedbackClicked" Background="#0078D4" Foreground="White" CornerRadius="6" Padding="12,6">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE715;" FontSize="13" Foreground="White" />
+                                    <TextBlock x:Name="SettingsFeedbackBtnText" Text="Enviar sugerencia o bug" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                            <Button Click="OnCopyFeedbackEmailClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" CornerRadius="6" Padding="12,6">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                    <TextBlock x:Name="SettingsCopyEmailBtnText" Text="Copiar correo" FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </StackPanel>

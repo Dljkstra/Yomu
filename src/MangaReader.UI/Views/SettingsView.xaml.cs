@@ -103,6 +103,10 @@ public sealed partial class SettingsView : UserControl
         if (SettingsSupportHeader != null) SettingsSupportHeader.Text = loc["Settings_SupportHeader"];
         if (SettingsSupportDesc != null) SettingsSupportDesc.Text = loc["Settings_SupportDesc"];
         if (SettingsSupportBtnText != null) SettingsSupportBtnText.Text = loc["Settings_SupportBtn"];
+        if (SettingsFeedbackHeader != null) SettingsFeedbackHeader.Text = loc["Settings_FeedbackHeader"];
+        if (SettingsFeedbackDesc != null) SettingsFeedbackDesc.Text = loc["Settings_FeedbackDesc"];
+        if (SettingsFeedbackBtnText != null) SettingsFeedbackBtnText.Text = loc["Settings_FeedbackBtn"];
+        if (SettingsCopyEmailBtnText != null) SettingsCopyEmailBtnText.Text = loc["Settings_CopyEmailBtn"];
         Bindings.Update();
     }
 
@@ -391,6 +395,23 @@ public sealed partial class SettingsView : UserControl
                 XamlRoot = this.XamlRoot
             };
             await errDialog.ShowAsync();
+        }
+    }
+
+    private async void OnSendFeedbackClicked(object sender, RoutedEventArgs e)
+    {
+        await FeedbackService.SendFeedbackEmailAsync();
+    }
+
+    private async void OnCopyFeedbackEmailClicked(object sender, RoutedEventArgs e)
+    {
+        FeedbackService.CopyEmailToClipboard();
+        if (SettingsCopyEmailBtnText != null)
+        {
+            var isEs = LocalizationService.Instance.IsSpanish;
+            SettingsCopyEmailBtnText.Text = isEs ? "✓ Correo copiado" : "✓ Email copied";
+            await Task.Delay(2000);
+            SettingsCopyEmailBtnText.Text = isEs ? "Copiar correo" : "Copy email";
         }
     }
 }
