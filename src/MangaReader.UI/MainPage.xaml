@@ -67,7 +67,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <!-- Botón para abrir archivo directamente sin escanear carpetas -->
                     <Button x:Name="TopBarOpenFileButton" Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            CornerRadius="14" Height="32" Padding="10,0" VerticalAlignment="Center" Click="OnTopBarOpenFileClicked" ToolTipService.ToolTip="Abrir un archivo manga o libro directamente sin tener que escanear carpetas">
+                            CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center" Click="OnTopBarOpenFileClicked" ToolTipService.ToolTip="Abrir un archivo manga o libro directamente sin tener que escanear carpetas">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE8E5;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
                             <TextBlock x:Name="TopBarOpenFileText" Text="Abrir archivo" FontSize="11" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -76,7 +76,7 @@
 
                     <!-- Botón de Sugerencias -->
                     <Button x:Name="SuggestionsButton" Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            CornerRadius="14" Height="32" Padding="10,0" VerticalAlignment="Center" Click="OnSuggestionsButtonClick" ToolTipService.ToolTip="Consejos y sugerencias de organización">
+                            CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center" Click="OnSuggestionsButtonClick" ToolTipService.ToolTip="Consejos y sugerencias de organización">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE782;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
                             <TextBlock x:Name="SuggestionsButtonText" Text="Sugerencias" FontSize="11" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -85,7 +85,7 @@
 
                     <!-- Indicador de Estado Offline unificado como botón pill centrado -->
                     <Button Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            CornerRadius="14" Height="32" Padding="10,0" VerticalAlignment="Center"
+                            CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center"
                             ToolTipService.ToolTip="Modo SQLite WAL 100% sin conexión: Toda tu biblioteca y lecturas permanecen en tu equipo local">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE774;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
@@ -94,7 +94,7 @@
                     </Button>
 
                     <Button Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
-                            CornerRadius="14" Height="32" Padding="10,0" VerticalAlignment="Center" Click="OnThemeButtonClick" ToolTipService.ToolTip="Cambiar tema visual (Auto/Claro/Oscuro)">
+                            CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center" Click="OnThemeButtonClick" ToolTipService.ToolTip="Cambiar tema visual (Auto/Claro/Oscuro)">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <FontIcon Glyph="&#xE708;" FontSize="12" Foreground="#0078d4" VerticalAlignment="Center" />
                             <TextBlock x:Name="ThemeButtonLabel" Text="Tema" FontSize="11" Foreground="{ThemeResource AppTextPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -145,11 +145,6 @@
                     <NavigationViewItem x:Name="NavDriveItem" Content="Importar desde Drive" Tag="6">
                         <NavigationViewItem.Icon>
                             <FontIcon Glyph="&#xEC0B;" />
-                        </NavigationViewItem.Icon>
-                    </NavigationViewItem>
-                    <NavigationViewItem x:Name="NavScannerItem" Content="Carpetas y Escáner" Tag="3">
-                        <NavigationViewItem.Icon>
-                            <FontIcon Glyph="&#xE8B7;" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
                 </NavigationView.FooterMenuItems>

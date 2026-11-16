@@ -202,21 +202,21 @@
             <Grid Padding="16" CornerRadius="8" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                   BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="12">
-                    <TextBlock x:Name="SettingsBackupHeader" Text="Copia de Seguridad y Privacidad" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock x:Name="SettingsBackupDesc" Text="La base de datos SQLite y las portadas se almacenan 100% de forma local. No hay telemetría ni servidores remotos."
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+                    <TextBlock x:Name="SettingsBackupHeader" Text="Copia de Seguridad y Restauración (.yomubackup)" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SettingsBackupDesc" Text="Exporta toda tu biblioteca (libros, mangas, categorías personalizadas, portadas y progreso) en un solo archivo para proteger tus datos o transferirlos a otro equipo."
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
 
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Button Click="OnExportBackupClicked">
+                        <Button Click="OnCreateBackupClicked">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE78C;" FontSize="13" />
-                                <TextBlock x:Name="SettingsExportBackupText" Text="Exportar copia de seguridad (JSON)" />
+                                <FontIcon Glyph="&#xEA35;" FontSize="13" Foreground="#0078d4" />
+                                <TextBlock x:Name="SettingsCreateBackupBtnText" Text="Crear copia de respaldo..." FontWeight="SemiBold" />
                             </StackPanel>
                         </Button>
-                        <Button Click="OnImportBackupClicked">
+                        <Button Click="OnRestoreBackupClicked">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE8B5;" FontSize="13" />
-                                <TextBlock x:Name="SettingsImportBackupText" Text="Restaurar copia de seguridad" />
+                                <FontIcon Glyph="&#xE777;" FontSize="13" />
+                                <TextBlock x:Name="SettingsRestoreBackupBtnText" Text="Restaurar copia de respaldo..." />
                             </StackPanel>
                         </Button>
                     </StackPanel>

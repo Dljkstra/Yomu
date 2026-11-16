@@ -35,6 +35,13 @@ public static class ReaderScripts
             border-bottom: 2px dotted rgba(191, 128, 0, 0.90);
             color: inherit;
           }
+          .tts-speaking {
+            background-color: rgba(0, 120, 212, 0.22) !important;
+            border-left: 3px solid #0078d4 !important;
+            padding-left: 6px !important;
+            border-radius: 4px;
+            transition: background-color 0.2s ease;
+          }
         </style>
         """;
 
@@ -210,6 +217,93 @@ public static class ReaderScripts
           window.clearSelection = function () {
             var s = window.getSelection();
             if (s) { s.removeAllRanges(); }
+          };
+
+          // --- TTS Offline nativo ---
+          window.__ttsReading = false;
+          window.__ttsPaused = false;
+          window.__ttsIndex = 0;
+          window.__ttsBlocks = [];
+          window.__ttsRate = 1.0;
+
+          window.startTTS = function (speed) {
+            if (!('speechSynthesis' in window)) { return false; }
+            window.stopTTS();
+            var blocks = leafBlocks();
+            if (!blocks || blocks.length === 0) { return false; }
+            window.__ttsBlocks = blocks;
+            window.__ttsReading = true;
+            window.__ttsPaused = false;
+            window.__ttsIndex = 0;
+            window.__ttsRate = speed || 1.0;
+            speakCurrentBlock();
+            return true;
+          };
+
+          function speakCurrentBlock() {
+            if (!window.__ttsReading || window.__ttsPaused) { return; }
+            if (window.__ttsIndex >= window.__ttsBlocks.length) {
+              window.stopTTS();
+              post({ type: 'tts-state', state: 'stopped' });
+              return;
+            }
+            var el = window.__ttsBlocks[window.__ttsIndex];
+            var text = (el.textContent || '').trim();
+            if (!text) {
+              window.__ttsIndex++;
+              speakCurrentBlock();
+              return;
+            }
+            window.__ttsBlocks.forEach(function (b) { b.classList.remove('tts-speaking'); });
+            el.classList.add('tts-speaking');
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            var utt = new SpeechSynthesisUtterance(text);
+            utt.rate = window.__ttsRate || 1.0;
+            utt.onend = function () {
+              if (window.__ttsReading && !window.__ttsPaused) {
+                window.__ttsIndex++;
+                speakCurrentBlock();
+              }
+            };
+            utt.onerror = function () {
+              window.stopTTS();
+              post({ type: 'tts-state', state: 'stopped' });
+            };
+            window.speechSynthesis.speak(utt);
+            post({ type: 'tts-state', state: 'speaking' });
+          }
+
+          window.pauseTTS = function () {
+            if (window.speechSynthesis) {
+              window.speechSynthesis.pause();
+              window.__ttsPaused = true;
+              post({ type: 'tts-state', state: 'paused' });
+            }
+          };
+
+          window.resumeTTS = function () {
+            if (window.speechSynthesis) {
+              window.speechSynthesis.resume();
+              window.__ttsPaused = false;
+              if (!window.speechSynthesis.speaking) {
+                speakCurrentBlock();
+              } else {
+                post({ type: 'tts-state', state: 'speaking' });
+              }
+            }
+          };
+
+          window.stopTTS = function () {
+            window.__ttsReading = false;
+            window.__ttsPaused = false;
+            if (window.speechSynthesis) {
+              window.speechSynthesis.cancel();
+            }
+            if (window.__ttsBlocks) {
+              window.__ttsBlocks.forEach(function (b) { b.classList.remove('tts-speaking'); });
+            }
+            post({ type: 'tts-state', state: 'stopped' });
           };
 
           document.addEventListener('click', function (ev) {

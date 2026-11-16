@@ -183,7 +183,24 @@ public partial class MangaReaderViewModel : ObservableObject
         await RenderCurrentPageAsync();
     }
 
-    private int PageStep => ViewMode == ReaderViewMode.DoublePage && !IsVerticalMode ? 2 : 1;
+    [ObservableProperty]
+    private bool _autoCropBorders = false;
+
+    public double CropScale => AutoCropBorders ? 1.08 : 1.0;
+
+    public string AutoCropLabel => AutoCropBorders
+        ? (Services.AppServices.Loc.IsSpanish ? "Recorte ON" : "Crop ON")
+        : (Services.AppServices.Loc.IsSpanish ? "Recorte" : "Crop");
+
+    [RelayCommand]
+    public void ToggleAutoCropBorders()
+    {
+        AutoCropBorders = !AutoCropBorders;
+        OnPropertyChanged(nameof(CropScale));
+        OnPropertyChanged(nameof(AutoCropLabel));
+    }
+
+    private int PageStep => ViewMode == ReaderViewMode.DoublePage && !IsVerticalMode ? (ShowSecondaryImage ? 2 : 1) : 1;
 
     [RelayCommand]
     public async Task NextPageAsync()

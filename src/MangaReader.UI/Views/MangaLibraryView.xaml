@@ -298,7 +298,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:Category">
                                     <Button Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}"
-                                            BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center"
+                                            BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" VerticalAlignment="Center"
                                             Click="OnCategoryClicked" Tag="{x:Bind}">
                                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                             <Border Width="18" Height="18" CornerRadius="9" VerticalAlignment="Center"
@@ -324,7 +324,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <Button Click="OnAddCategoryClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="12,0" VerticalAlignment="Center">
+                        <Button Click="OnAddCategoryClicked" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                 <FontIcon Glyph="&#xE710;" FontSize="12" VerticalAlignment="Center" />
                                 <TextBlock x:Name="NewCategoryBtnText" Text="Nueva categoría" FontSize="13" VerticalAlignment="Center" />

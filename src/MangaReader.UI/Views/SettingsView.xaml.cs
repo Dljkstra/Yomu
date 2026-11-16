@@ -81,10 +81,10 @@ public sealed partial class SettingsView : UserControl
         if (SettingsHiddenDesc != null) SettingsHiddenDesc.Text = isEs ? "Los elementos ocultos permanecen en el disco sin eliminarse. Puedes restaurarlos en cualquier momento." : "Hidden items stay on disk without being deleted. You can restore them anytime.";
         if (SettingsNoHiddenText != null) SettingsNoHiddenText.Text = isEs ? "No hay elementos ocultos en la biblioteca." : "No hidden items in library.";
 
-        if (SettingsBackupHeader != null) SettingsBackupHeader.Text = isEs ? "Copia de Seguridad y Privacidad" : "Backup & Privacy";
-        if (SettingsBackupDesc != null) SettingsBackupDesc.Text = isEs ? "La base de datos SQLite y las portadas se almacenan 100% de forma local. No hay telemetría ni servidores remotos." : "The SQLite database and covers are stored 100% locally. Zero telemetry or remote servers.";
-        if (SettingsExportBackupText != null) SettingsExportBackupText.Text = isEs ? "Exportar copia de seguridad (JSON)" : "Export backup (JSON)";
-        if (SettingsImportBackupText != null) SettingsImportBackupText.Text = isEs ? "Restaurar copia de seguridad" : "Restore backup";
+        if (SettingsBackupHeader != null) SettingsBackupHeader.Text = isEs ? "Copia de Seguridad y Restauración (.yomubackup)" : "Backup & Restore (.yomubackup)";
+        if (SettingsBackupDesc != null) SettingsBackupDesc.Text = isEs ? "Exporta toda tu biblioteca (libros, mangas, categorías personalizadas, portadas y progreso) en un solo archivo para proteger tus datos o transferirlos a otro equipo." : "Export your entire library (books, mangas, custom categories, covers, and progress) in a single file to safeguard your data or transfer to another PC.";
+        if (SettingsCreateBackupBtnText != null) SettingsCreateBackupBtnText.Text = isEs ? "Crear copia de respaldo..." : "Create backup...";
+        if (SettingsRestoreBackupBtnText != null) SettingsRestoreBackupBtnText.Text = isEs ? "Restaurar copia de respaldo..." : "Restore backup...";
 
         if (SettingsWinIntegrationHeader != null) SettingsWinIntegrationHeader.Text = isEs ? "Integración con Windows ('Abrir con...')" : "Windows Integration ('Open with...')";
         if (SettingsWinIntegrationDesc != null) SettingsWinIntegrationDesc.Text = isEs ? "Registra Yomu en Windows para que puedas hacer clic derecho en cualquier cómic, manga o libro y abrirlo directamente desde el Explorador de Archivos sin permisos de administrador." : "Register Yomu in Windows so you can right-click any comic, manga, or book and open it directly from File Explorer without administrator privileges.";
@@ -283,5 +283,114 @@ public sealed partial class SettingsView : UserControl
             await Windows.System.Launcher.LaunchUriAsync(new Uri("https://ko-fi.com/d1jkstra"));
         }
         catch { }
+    }
+
+    private async void OnCreateBackupClicked(object sender, RoutedEventArgs e)
+    {
+        var loc = Services.AppServices.Loc;
+        bool isEs = loc.IsSpanish;
+
+        try
+        {
+            var picker = new FileSavePicker();
+            picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+            picker.SuggestedFileName = $"Yomu_Backup_{DateTime.Now:yyyyMMdd_HHmm}";
+            picker.FileTypeChoices.Add(isEs ? "Copia de seguridad de Yomu (*.yomubackup)" : "Yomu Backup (*.yomubackup)", new List<string> { ".yomubackup" });
+            picker.FileTypeChoices.Add(isEs ? "Archivo comprimido ZIP (*.zip)" : "ZIP Archive (*.zip)", new List<string> { ".zip" });
+
+            var hwnd = MainWindow.Instance.WindowHandle;
+            InitializeWithWindow.Initialize(picker, hwnd);
+
+            var file = await picker.PickSaveFileAsync();
+            if (file != null)
+            {
+                bool success = await ViewModel.CreateBackupAsync(file.Path);
+                var dialog = new ContentDialog
+                {
+                    Title = success
+                        ? (isEs ? "Copia de seguridad completada" : "Backup Completed")
+                        : (isEs ? "Error al crear la copia de seguridad" : "Backup Failed"),
+                    Content = success
+                        ? (isEs ? $"Se ha guardado tu copia de seguridad correctamente en:\n{file.Path}" : $"Your backup has been saved successfully at:\n{file.Path}")
+                        : (isEs ? "No se pudo generar el archivo de respaldo. Verifica los permisos de escritura." : "Could not create the backup file. Check write permissions."),
+                    CloseButtonText = isEs ? "Aceptar" : "OK",
+                    XamlRoot = this.XamlRoot
+                };
+                await dialog.ShowAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            var errDialog = new ContentDialog
+            {
+                Title = isEs ? "Error" : "Error",
+                Content = ex.Message,
+                CloseButtonText = isEs ? "Aceptar" : "OK",
+                XamlRoot = this.XamlRoot
+            };
+            await errDialog.ShowAsync();
+        }
+    }
+
+    private async void OnRestoreBackupClicked(object sender, RoutedEventArgs e)
+    {
+        var loc = Services.AppServices.Loc;
+        bool isEs = loc.IsSpanish;
+
+        try
+        {
+            var picker = new FileOpenPicker();
+            picker.ViewMode = PickerViewMode.List;
+            picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
+            picker.FileTypeFilter.Add(".yomubackup");
+            picker.FileTypeFilter.Add(".zip");
+
+            var hwnd = MainWindow.Instance.WindowHandle;
+            InitializeWithWindow.Initialize(picker, hwnd);
+
+            var file = await picker.PickSingleFileAsync();
+            if (file != null)
+            {
+                var confirmDialog = new ContentDialog
+                {
+                    Title = isEs ? "¿Restaurar copia de seguridad?" : "Restore Backup?",
+                    Content = isEs
+                        ? "Esta acción reemplazará la biblioteca, categorías y progreso actuales con los datos del archivo seleccionado. ¿Deseas continuar?"
+                        : "This action will replace the current library, categories, and progress with the data from the selected backup file. Do you wish to proceed?",
+                    PrimaryButtonText = isEs ? "Sí, restaurar" : "Yes, restore",
+                    CloseButtonText = isEs ? "Cancelar" : "Cancel",
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = this.XamlRoot
+                };
+
+                if (await confirmDialog.ShowAsync() == ContentDialogResult.Primary)
+                {
+                    bool ok = await ViewModel.RestoreBackupAsync(file.Path);
+                    var dialog = new ContentDialog
+                    {
+                        Title = ok
+                            ? (isEs ? "Restauración completada" : "Restore Completed")
+                            : (isEs ? "Error al restaurar" : "Restore Failed"),
+                        Content = ok
+                            ? (isEs ? "Tu biblioteca, categorías y portadas se han restaurado con éxito." : "Your library, categories, and covers have been restored successfully.")
+                            : (isEs ? "El archivo seleccionado no es un respaldo válido de Yomu o está dañado." : "The selected file is not a valid Yomu backup or is corrupted."),
+                        CloseButtonText = isEs ? "Aceptar" : "OK",
+                        XamlRoot = this.XamlRoot
+                    };
+                    await dialog.ShowAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            var errDialog = new ContentDialog
+            {
+                Title = isEs ? "Error" : "Error",
+                Content = ex.Message,
+                CloseButtonText = isEs ? "Aceptar" : "OK",
+                XamlRoot = this.XamlRoot
+            };
+            await errDialog.ShowAsync();
+        }
     }
 }

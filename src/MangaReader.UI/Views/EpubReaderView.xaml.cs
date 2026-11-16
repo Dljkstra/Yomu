@@ -58,6 +58,13 @@ public sealed partial class EpubReaderView : UserControl
         if (BtnFindNext != null) BtnFindNext.Content = isEs ? "Buscar siguiente" : "Find next";
         if (BtnFindPrev != null) BtnFindPrev.Content = isEs ? "Anterior" : "Previous";
 
+        if (BtnTts != null) ToolTipService.SetToolTip(BtnTts, isEs ? "Lectura en voz alta (TTS local)" : "Read aloud (Local offline TTS)");
+        if (TtsHeader != null) TtsHeader.Text = isEs ? "Lectura en voz alta (Local)" : "Read Aloud (Local TTS)";
+        if (TtsDesc != null) TtsDesc.Text = isEs ? "Voz del sistema Windows 100% sin conexión." : "100% offline Windows system voice.";
+        if (BtnTtsPlay != null) ToolTipService.SetToolTip(BtnTtsPlay, isEs ? "Reproducir" : "Play");
+        if (BtnTtsPause != null) ToolTipService.SetToolTip(BtnTtsPause, isEs ? "Pausar" : "Pause");
+        if (BtnTtsStop != null) ToolTipService.SetToolTip(BtnTtsStop, isEs ? "Detener" : "Stop");
+
         if (NoteButton != null)
         {
             NoteButton.Content = isEs ? "Nota" : "Note";
@@ -180,6 +187,11 @@ public sealed partial class EpubReaderView : UserControl
                 if (!string.IsNullOrEmpty(id))
                     ViewModel.IsAnnotationsPanelOpen = true;
             }
+            else if (type == "tts-state")
+            {
+                string? state = root.TryGetProperty("state", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+                UpdateTtsUi(state);
+            }
         }
         catch
         {
@@ -243,12 +255,67 @@ public sealed partial class EpubReaderView : UserControl
 
     private static string EscapeJs(string s) => s.Replace("\\", "\\\\").Replace("'", "\\'");
 
+    // ------- TTS Offline nativo -------
+
+    private void UpdateTtsUi(string? state)
+    {
+        var loc = Services.AppServices.Loc;
+        bool isEs = loc.IsSpanish;
+        if (state == "speaking")
+        {
+            if (TtsStatusText != null) TtsStatusText.Text = isEs ? "Leyendo..." : "Reading...";
+            if (TtsIcon != null) TtsIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129));
+        }
+        else if (state == "paused")
+        {
+            if (TtsStatusText != null) TtsStatusText.Text = isEs ? "En pausa" : "Paused";
+            if (TtsIcon != null) TtsIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 245, 158, 11));
+        }
+        else
+        {
+            if (TtsStatusText != null) TtsStatusText.Text = isEs ? "Leer" : "Read";
+            if (TtsIcon != null) TtsIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 120, 212));
+        }
+    }
+
+    private double GetSelectedTtsSpeed()
+    {
+        if (TtsSpeedCombo?.SelectedItem is ComboBoxItem item && item.Tag is string tagStr && double.TryParse(tagStr, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var spd))
+        {
+            return spd;
+        }
+        return 1.0;
+    }
+
+    private async void OnTtsPlayClicked(object sender, RoutedEventArgs e)
+    {
+        double speed = GetSelectedTtsSpeed();
+        await RunScript($"window.startTTS && window.startTTS({speed.ToString(System.Globalization.CultureInfo.InvariantCulture)});");
+    }
+
+    private async void OnTtsPauseClicked(object sender, RoutedEventArgs e)
+    {
+        await RunScript("window.pauseTTS && window.pauseTTS();");
+    }
+
+    private async void OnTtsStopClicked(object sender, RoutedEventArgs e)
+    {
+        await RunScript("window.stopTTS && window.stopTTS();");
+    }
+
+    private async void OnTtsSpeedChanged(object sender, SelectionChangedEventArgs e)
+    {
+        double speed = GetSelectedTtsSpeed();
+        await RunScript($"window.__ttsRate = {speed.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
+    }
+
     // ------- Controles existentes -------
 
     private void OnChapterItemClicked(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is EpubSpineItem item)
         {
+            _ = RunScript("window.stopTTS && window.stopTTS();");
             _ = ViewModel.GoToChapterAsync(item);
         }
     }
@@ -273,16 +340,19 @@ public sealed partial class EpubReaderView : UserControl
 
     private void OnPreviousChapterClicked(object sender, RoutedEventArgs e)
     {
+        _ = RunScript("window.stopTTS && window.stopTTS();");
         _ = ViewModel.PreviousChapterAsync();
     }
 
     private void OnNextChapterClicked(object sender, RoutedEventArgs e)
     {
+        _ = RunScript("window.stopTTS && window.stopTTS();");
         _ = ViewModel.NextChapterAsync();
     }
 
     private void OnCloseClicked(object sender, RoutedEventArgs e)
     {
+        _ = RunScript("window.stopTTS && window.stopTTS();");
         _ = ViewModel.CloseAsync();
     }
 

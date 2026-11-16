@@ -29,6 +29,10 @@
                       ViewChanged="OnScrollViewChanged"
                       SizeChanged="OnScrollViewerSizeChanged">
             <Grid x:Name="PageHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid.RenderTransform>
+                    <ScaleTransform ScaleX="{x:Bind ViewModel.CropScale, Mode=OneWay}"
+                                    ScaleY="{x:Bind ViewModel.CropScale, Mode=OneWay}" />
+                </Grid.RenderTransform>
                 <!-- Modo 1 página: ajustada a la altura/anchura de la ventana -->
                 <Image Source="{x:Bind ViewModel.LeftImage, Mode=OneWay}"
                        Stretch="Uniform"
@@ -117,6 +121,12 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE736;" FontSize="13" />
                         <TextBlock Text="{x:Bind ViewModel.ViewModeLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BtnAutoCrop" Click="OnToggleAutoCropClicked" ToolTipService.ToolTip="Recortar márgenes de escaneo (C)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE7A8;" FontSize="13" />
+                        <TextBlock Text="{x:Bind ViewModel.AutoCropLabel, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="BtnZoomOut" Click="OnZoomOutClicked" ToolTipService.ToolTip="Alejar (-)">

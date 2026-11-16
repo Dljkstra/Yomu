@@ -230,10 +230,8 @@ public sealed partial class MainPage : Page
 
         if (args.InvokedItem is string itemText)
         {
-            if (itemText == "Ajustes" || itemText == "Configuración")
+            if (itemText == "Ajustes" || itemText == "Configuración" || itemText == "Carpetas y Escáner")
                 SwitchMainView(4);
-            else if (itemText == "Carpetas y Escáner")
-                SwitchMainView(3);
             else if (itemText == "Importar desde Drive")
                 SwitchMainView(6);
             else if (itemText == "Inicio")
@@ -337,9 +335,8 @@ public sealed partial class MainPage : Page
         if (viewIndex == 5) NavView.SelectedItem = NavHomeItem;
         else if (viewIndex == 0) NavView.SelectedItem = NavMangaItem;
         else if (viewIndex == 2) NavView.SelectedItem = NavEpubItem;
-        else if (viewIndex == 3) NavView.SelectedItem = NavScannerItem;
         else if (viewIndex == 6) NavView.SelectedItem = NavDriveItem;
-        else if (viewIndex == 4) NavView.SelectedItem = NavView.SettingsItem;
+        else if (viewIndex == 3 || viewIndex == 4) NavView.SelectedItem = NavView.SettingsItem;
     }
 
     private void OnThemeButtonClick(object sender, RoutedEventArgs e)
@@ -377,7 +374,6 @@ public sealed partial class MainPage : Page
         if (NavMangaItem != null) NavMangaItem.Content = loc["Nav_Manga"];
         if (NavEpubItem != null) NavEpubItem.Content = loc["Nav_Books"];
         if (NavDriveItem != null) NavDriveItem.Content = loc["Nav_Drive"];
-        if (NavScannerItem != null) NavScannerItem.Content = loc["Nav_Scanner"];
         if (NavView?.SettingsItem is NavigationViewItem sItem) sItem.Content = loc["Nav_Settings"];
         if (DragDropOverlayTitle != null) DragDropOverlayTitle.Text = loc.IsSpanish ? "Suelta tu archivo aquí para abrirlo" : "Drop your file here to open it";
         if (DragDropOverlaySub != null) DragDropOverlaySub.Text = loc.IsSpanish ? "Compatible con .CBZ, .CBR, .EPUB, .PDF, .ZIP y .RAR" : "Compatible with .CBZ, .CBR, .EPUB, .PDF, .ZIP and .RAR";

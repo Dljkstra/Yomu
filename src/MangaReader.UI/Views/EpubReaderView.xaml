@@ -104,6 +104,39 @@
                     </Button.Flyout>
                 </Button>
 
+                <!-- Lectura en voz alta (TTS local offline) -->
+                <Button x:Name="BtnTts" ToolTipService.ToolTip="Lectura en voz alta (TTS local)">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon x:Name="TtsIcon" Glyph="&#xE767;" FontSize="13" Foreground="#0078d4" />
+                        <TextBlock x:Name="TtsStatusText" Text="Leer" FontSize="12" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel Spacing="10" Width="200">
+                                <TextBlock x:Name="TtsHeader" Text="Lectura en voz alta (Local)" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock x:Name="TtsDesc" Text="Voz del sistema Windows 100% sin conexión." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="11" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                    <Button x:Name="BtnTtsPlay" Click="OnTtsPlayClicked" ToolTipService.ToolTip="Reproducir">
+                                        <FontIcon Glyph="&#xE768;" FontSize="13" />
+                                    </Button>
+                                    <Button x:Name="BtnTtsPause" Click="OnTtsPauseClicked" ToolTipService.ToolTip="Pausar">
+                                        <FontIcon Glyph="&#xE769;" FontSize="13" />
+                                    </Button>
+                                    <Button x:Name="BtnTtsStop" Click="OnTtsStopClicked" ToolTipService.ToolTip="Detener">
+                                        <FontIcon Glyph="&#xE71A;" FontSize="13" />
+                                    </Button>
+                                </StackPanel>
+                                <ComboBox x:Name="TtsSpeedCombo" SelectedIndex="1" HorizontalAlignment="Stretch" SelectionChanged="OnTtsSpeedChanged">
+                                    <ComboBoxItem Content="Velocidad: 0.8x" Tag="0.8" />
+                                    <ComboBoxItem Content="Velocidad: 1.0x (Normal)" Tag="1.0" />
+                                    <ComboBoxItem Content="Velocidad: 1.25x" Tag="1.25" />
+                                    <ComboBoxItem Content="Velocidad: 1.5x" Tag="1.5" />
+                                </ComboBox>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
                 <!-- Tamaño de fuente -->
                 <Button Click="OnDecreaseFontSizeClicked" ToolTipService.ToolTip="Reducir fuente">
                     <TextBlock Text="A-" FontWeight="Bold" />

@@ -280,6 +280,11 @@ public sealed partial class MangaReaderView : UserControl
                 e.Handled = true;
                 break;
 
+            case VirtualKey.C:
+                ViewModel.ToggleAutoCropBorders();
+                e.Handled = true;
+                break;
+
             case VirtualKey.R:
                 ViewModel.ToggleDirection();
                 e.Handled = true;
@@ -356,6 +361,11 @@ public sealed partial class MangaReaderView : UserControl
     private void OnToggleViewModeClicked(object sender, RoutedEventArgs e)
     {
         _ = ViewModel.ToggleViewModeAsync();
+    }
+
+    private void OnToggleAutoCropClicked(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ToggleAutoCropBorders();
     }
 
     private void OnZoomInClicked(object sender, RoutedEventArgs e) => ViewModel.ZoomIn();
