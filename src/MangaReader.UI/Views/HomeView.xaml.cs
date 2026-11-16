@@ -27,9 +27,37 @@ public sealed partial class HomeView : UserControl
         _heroTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6.5) };
         _heroTimer.Tick += (_, _) => AdvanceHero();
 
-        Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(() => Bindings.Update());
+        ApplyLocalization();
+        Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(async () =>
+        {
+            ApplyLocalization();
+            Bindings.Update();
+            await ViewModel.LoadAsync();
+            Bindings.Update();
+        });
 
         Loaded += OnLoaded;
+    }
+
+    private void ApplyLocalization()
+    {
+        var loc = Services.AppServices.Loc;
+        if (HomeActivitySummaryHeader != null) HomeActivitySummaryHeader.Text = loc["Home_ActivitySummary"];
+        if (HomeTitlesInLibraryLabel != null) HomeTitlesInLibraryLabel.Text = loc["Home_TitlesInLibrary"];
+        if (HomeInProgressLabel != null) HomeInProgressLabel.Text = loc["Home_InProgress"];
+        if (HomeInProgressSubtitle != null) HomeInProgressSubtitle.Text = loc["Home_InProgressSubtitle"];
+        if (HomeCompletedLabel != null) HomeCompletedLabel.Text = loc["Home_Completed"];
+        if (HomeCompletedSubtitle != null) HomeCompletedSubtitle.Text = loc["Home_CompletedSubtitle"];
+        if (HomeFavoritesLabel != null) HomeFavoritesLabel.Text = loc["Home_Favorites"];
+        if (HomeFavoritesSubtitle != null) HomeFavoritesSubtitle.Text = loc["Home_FavoritesSubtitle"];
+        if (HomeAddedThisWeekLabel != null) HomeAddedThisWeekLabel.Text = loc["Home_AddedThisWeek"];
+        if (HomeContinueReadingHeader != null) HomeContinueReadingHeader.Text = loc["Home_ContinueReadingHeader"];
+        if (HomeRecentProgressBadge != null) HomeRecentProgressBadge.Text = loc["Home_RecentProgressBadge"];
+        if (HomeFullHistoryButton != null) HomeFullHistoryButton.Content = loc["Home_FullHistory"];
+        if (HomeRecentlyAddedHeader != null) HomeRecentlyAddedHeader.Text = loc["Home_RecentlyAddedHeader"];
+        if (HomeEmptyTitleBlock != null) HomeEmptyTitleBlock.Text = loc["Home_EmptyTitle"];
+        if (HomeEmptyDescBlock != null) HomeEmptyDescBlock.Text = loc["Home_EmptyDesc"];
+        if (HomeEmptyAddBtn != null) HomeEmptyAddBtn.Content = loc["Home_EmptyAddButton"];
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

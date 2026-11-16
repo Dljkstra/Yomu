@@ -300,6 +300,21 @@
                                          Visibility="{x:Bind ViewModel.UpdateUrl, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibility}}"
                                          NavigateUri="{x:Bind ViewModel.UpdateUrl, Mode=OneWay}" />
                     </StackPanel>
+
+                    <MenuFlyoutSeparator />
+
+                    <!-- Apoyar al desarrollador en Ko-fi -->
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="SettingsSupportHeader" Text="Apoyar al desarrollador" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SettingsSupportDesc" Text="Yomu es una aplicación gratuita y de código abierto. Si disfrutas de la experiencia de lectura, puedes apoyar el desarrollo continuo en Ko-fi."
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
+                        <Button Click="OnSupportKofiClicked" Background="#FF5E5B" Foreground="White" CornerRadius="6" Padding="12,6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xEB52;" FontSize="13" Foreground="White" />
+                                <TextBlock x:Name="SettingsSupportBtnText" Text="Apoyar al desarrollador en Ko-fi" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </StackPanel>

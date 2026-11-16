@@ -137,7 +137,7 @@ public sealed class LocalizationService
         ["Home_EmptyTitle"] = "Tu centro de lectura está vacío",
         ["Home_EmptyDesc"] = "Añade carpetas supervisadas para que Yomu indexe tu biblioteca automáticamente, o arrastra archivos .CBZ, .CBR, .EPUB o .PDF sobre la ventana.",
         ["Home_EmptyAddButton"] = "Añadir archivos o configurar carpetas",
-        ["Home_PageProgress"] = "Pág. {0} de {1} ({2}%)",
+        ["Home_PageProgress"] = "Pág. {0} de {1} ({2})",
         ["Home_ResumeButton"] = "Reanudar",
 
         // Biblioteca de Manga / MangaLibraryView
@@ -265,6 +265,12 @@ public sealed class LocalizationService
         ["Suggestions_Opt1Success"] = "✓ Carpetas creadas y supervisadas",
         ["Suggestions_Opt2Title"] = "✨ 2. Arrastra y Suelta (Drag & Drop)",
         ["Suggestions_Opt2Desc"] = "Puedes arrastrar cualquier archivo .CBZ, .CBR, .EPUB o .PDF directamente a la ventana de Yomu y empezará a leerse al instante.",
+        ["Suggestions_SupportTitle"] = "☕ Apoyar al desarrollador",
+        ["Suggestions_SupportDesc"] = "¿Disfrutas de Yomu? Puedes apoyar al desarrollador y futuras funciones en Ko-fi.",
+        ["Suggestions_SupportBtn"] = "Apoyar al desarrollador en Ko-fi",
+        ["Settings_SupportHeader"] = "Apoyar al desarrollador",
+        ["Settings_SupportDesc"] = "Yomu es una aplicación gratuita y de código abierto. Si disfrutas de la experiencia de lectura, puedes apoyar el desarrollo continuo en Ko-fi.",
+        ["Settings_SupportBtn"] = "Apoyar al desarrollador en Ko-fi",
         ["Suggestions_CloseBtn"] = "Entendido"
     };
 
@@ -317,7 +323,7 @@ public sealed class LocalizationService
         ["Home_EmptyTitle"] = "Your reading hub is empty",
         ["Home_EmptyDesc"] = "Add watched folders so Yomu indexes your library automatically, or drag .CBZ, .CBR, .EPUB, or .PDF files onto this window.",
         ["Home_EmptyAddButton"] = "Add files or configure folders",
-        ["Home_PageProgress"] = "Page {0} of {1} ({2}%)",
+        ["Home_PageProgress"] = "Page {0} of {1} ({2})",
         ["Home_ResumeButton"] = "Resume",
 
         // Biblioteca de Manga / MangaLibraryView
@@ -445,6 +451,12 @@ public sealed class LocalizationService
         ["Suggestions_Opt1Success"] = "✓ Folders created and watched",
         ["Suggestions_Opt2Title"] = "✨ 2. Drag & Drop",
         ["Suggestions_Opt2Desc"] = "You can drag any .CBZ, .CBR, .EPUB, or .PDF file directly into the Yomu window to start reading instantly.",
+        ["Suggestions_SupportTitle"] = "☕ Support the developer",
+        ["Suggestions_SupportDesc"] = "Enjoying Yomu? You can support the developer and future features on Ko-fi.",
+        ["Suggestions_SupportBtn"] = "Support the developer on Ko-fi",
+        ["Settings_SupportHeader"] = "Support the developer",
+        ["Settings_SupportDesc"] = "Yomu is a free and open-source application. If you enjoy the reading experience, you can support ongoing development on Ko-fi.",
+        ["Settings_SupportBtn"] = "Support the developer on Ko-fi",
         ["Suggestions_CloseBtn"] = "Got it"
     };
 }

@@ -4,6 +4,10 @@
   <b>Yomu (読む)</b> es una aplicación de escritorio nativa para Windows (10/11) construida con <b>C# .NET 10</b> y <b>WinUI 3 (Windows App SDK)</b>, diseñada para ser rápida, elegante, privada (<i>offline-first</i>) y bilingüe (Español / English).
 </p>
 
+<p align="center">
+  <a href="https://ko-fi.com/d1jkstra"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" /></a>
+</p>
+
 ---
 
 ## ✨ Características Principales
@@ -74,6 +78,18 @@ dotnet test tests/MangaReader.Tests/MangaReader.Tests.csproj
 ```powershell
 dotnet build src/MangaReader.UI/MangaReader.UI.csproj -c Release -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="AppPackages\"
 ```
+
+---
+
+## ☕ Apoyar al Desarrollador / Support the Developer
+
+Si disfrutas usando **Yomu** y deseas apoyar su desarrollo independiente, puedes invitarme a un café en Ko-fi:
+
+<p align="center">
+  <a href="https://ko-fi.com/d1jkstra">
+    <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" />
+  </a>
+</p>
 
 ---
 

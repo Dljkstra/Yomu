@@ -15,6 +15,9 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern bool SetWindowText(IntPtr hWnd, string lpString);
+
     public static MainWindow Instance { get; private set; } = null!;
     public IntPtr WindowHandle => WindowNative.GetWindowHandle(this);
 
@@ -58,5 +61,6 @@ public sealed partial class MainWindow : Window
         string t = Services.AppServices.Loc.IsSpanish ? "Yomu - Lector de Manga y Libros" : "Yomu - Manga & Book Reader";
         Title = t;
         try { if (AppWindow != null) AppWindow.Title = t; } catch { }
+        try { SetWindowText(WindowHandle, t); } catch { }
     }
 }

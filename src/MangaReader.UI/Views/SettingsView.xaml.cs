@@ -100,6 +100,9 @@ public sealed partial class SettingsView : UserControl
         if (SettingsUpdatesDesc != null) SettingsUpdatesDesc.Text = isEs ? "Yomu - Lector Profesional de Manga, Cómics y Libros (v1.0.0). Aplicación nativa de código abierto y enfocada en privacidad." : "Yomu - Professional Manga, Comics & Book Reader (v1.0.0). Native open-source application focused on privacy.";
         if (SettingsCheckUpdatesBtnText != null) SettingsCheckUpdatesBtnText.Text = isEs ? "Buscar actualizaciones" : "Check for updates";
         if (BtnDownloadUpdate != null) BtnDownloadUpdate.Content = isEs ? "Descargar actualización" : "Download update";
+        if (SettingsSupportHeader != null) SettingsSupportHeader.Text = loc["Settings_SupportHeader"];
+        if (SettingsSupportDesc != null) SettingsSupportDesc.Text = loc["Settings_SupportDesc"];
+        if (SettingsSupportBtnText != null) SettingsSupportBtnText.Text = loc["Settings_SupportBtn"];
         Bindings.Update();
     }
 
@@ -259,5 +262,14 @@ public sealed partial class SettingsView : UserControl
     private void OnCheckUpdatesClicked(object sender, RoutedEventArgs e)
     {
         _ = ViewModel.CheckUpdatesCommand.ExecuteAsync(null);
+    }
+
+    private async void OnSupportKofiClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri("https://ko-fi.com/d1jkstra"));
+        }
+        catch { }
     }
 }

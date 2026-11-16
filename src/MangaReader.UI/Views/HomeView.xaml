@@ -131,7 +131,7 @@
                 <StackPanel Spacing="14">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Border Width="4" Height="18" Background="#0078d4" CornerRadius="2" />
-                        <TextBlock Text="{x:Bind ViewModel.LngActivitySummary, Mode=OneWay}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock x:Name="HomeActivitySummaryHeader" Text="{x:Bind ViewModel.LngActivitySummary, Mode=OneWay}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.LastSessionText, Mode=OneWay}" FontSize="12"
                                    Foreground="{ThemeResource AppTextSecondaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
                     </StackPanel>
@@ -143,7 +143,7 @@
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xE8F1;" FontSize="18" Foreground="#0078d4" />
                                     <TextBlock Text="{x:Bind ViewModel.TotalTitlesText, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngTitlesInLibrary, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    <TextBlock x:Name="HomeTitlesInLibraryLabel" Text="{x:Bind ViewModel.LngTitlesInLibrary, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                     <TextBlock Text="{x:Bind ViewModel.LibraryBreakdown, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
                                 </StackPanel>
                             </Border>
@@ -153,8 +153,8 @@
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xE768;" FontSize="18" Foreground="{ThemeResource AppWarnTextBrush}" />
                                     <TextBlock Text="{x:Bind ViewModel.InProgressCount, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngInProgress, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngInProgressSubtitle, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
+                                    <TextBlock x:Name="HomeInProgressLabel" Text="{x:Bind ViewModel.LngInProgress, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    <TextBlock x:Name="HomeInProgressSubtitle" Text="{x:Bind ViewModel.LngInProgressSubtitle, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
                                 </StackPanel>
                             </Border>
 
@@ -163,8 +163,8 @@
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xE73E;" FontSize="18" Foreground="{ThemeResource AppSuccessTextBrush}" />
                                     <TextBlock Text="{x:Bind ViewModel.CompletedCount, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngCompleted, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngCompletedSubtitle, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
+                                    <TextBlock x:Name="HomeCompletedLabel" Text="{x:Bind ViewModel.LngCompleted, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    <TextBlock x:Name="HomeCompletedSubtitle" Text="{x:Bind ViewModel.LngCompletedSubtitle, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
                                 </StackPanel>
                             </Border>
 
@@ -173,8 +173,8 @@
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xEB52;" FontSize="18" Foreground="#ff5a5a" />
                                     <TextBlock Text="{x:Bind ViewModel.FavoritesCount, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngFavorites, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngFavoritesSubtitle, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
+                                    <TextBlock x:Name="HomeFavoritesLabel" Text="{x:Bind ViewModel.LngFavorites, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    <TextBlock x:Name="HomeFavoritesSubtitle" Text="{x:Bind ViewModel.LngFavoritesSubtitle, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
                                 </StackPanel>
                             </Border>
 
@@ -183,7 +183,7 @@
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xE8B7;" FontSize="18" Foreground="#00c0f0" />
                                     <TextBlock Text="{x:Bind ViewModel.AddedThisWeekCount, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                                    <TextBlock Text="{x:Bind ViewModel.LngAddedThisWeek, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    <TextBlock x:Name="HomeAddedThisWeekLabel" Text="{x:Bind ViewModel.LngAddedThisWeek, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                     <TextBlock Text="{x:Bind ViewModel.IndexedVolume, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
                                 </StackPanel>
                             </Border>
@@ -196,11 +196,11 @@
                     <Grid>
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <Border Width="4" Height="18" Background="#0078d4" CornerRadius="2" />
-                            <TextBlock Text="{x:Bind ViewModel.LngContinueReadingHeader, Mode=OneWay}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
-                            <TextBlock Text="{x:Bind ViewModel.LngRecentProgressBadge, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="80"
+                            <TextBlock x:Name="HomeContinueReadingHeader" Text="{x:Bind ViewModel.LngContinueReadingHeader, Mode=OneWay}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                            <TextBlock x:Name="HomeRecentProgressBadge" Text="{x:Bind ViewModel.LngRecentProgressBadge, Mode=OneWay}" FontSize="10" FontWeight="SemiBold" CharacterSpacing="80"
                                        Foreground="{ThemeResource AppTextMutedBrush}" VerticalAlignment="Center" Margin="4,0,0,0" />
                         </StackPanel>
-                        <Button Content="{x:Bind ViewModel.LngFullHistory, Mode=OneWay}" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0"
+                        <Button x:Name="HomeFullHistoryButton" Content="{x:Bind ViewModel.LngFullHistory, Mode=OneWay}" HorizontalAlignment="Right" Background="Transparent" BorderThickness="0"
                                 Foreground="{ThemeResource AppAccentTextBrush}" Click="OnOpenMangaLibraryClicked" Padding="0" />
                     </Grid>
 
@@ -277,7 +277,7 @@
                 <StackPanel Spacing="14" Visibility="{x:Bind ViewModel.RecentlyAddedBooks.Count, Mode=OneWay, Converter={StaticResource CountToVisibility}}">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Border Width="4" Height="18" Background="#6760fd" CornerRadius="2" />
-                        <TextBlock Text="{x:Bind ViewModel.LngRecentlyAddedHeader, Mode=OneWay}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                        <TextBlock x:Name="HomeRecentlyAddedHeader" Text="{x:Bind ViewModel.LngRecentlyAddedHeader, Mode=OneWay}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.TotalTitlesText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}"
                                    VerticalAlignment="Center" Margin="4,0,0,0" />
                     </StackPanel>
@@ -337,10 +337,10 @@
                         <Border Width="80" Height="80" CornerRadius="40" Background="{ThemeResource AppSubtleBackgroundBrush}" HorizontalAlignment="Center">
                             <FontIcon Glyph="&#xE80F;" FontSize="34" Foreground="#0078d4" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <TextBlock Text="{x:Bind ViewModel.LngEmptyTitle, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
-                        <TextBlock Text="{x:Bind ViewModel.LngEmptyDesc, Mode=OneWay}"
+                        <TextBlock x:Name="HomeEmptyTitleBlock" Text="{x:Bind ViewModel.LngEmptyTitle, Mode=OneWay}" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="HomeEmptyDescBlock" Text="{x:Bind ViewModel.LngEmptyDesc, Mode=OneWay}"
                                    FontSize="13" Foreground="{ThemeResource AppTextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" LineHeight="20" />
-                        <Button Content="{x:Bind ViewModel.LngEmptyAddButton, Mode=OneWay}" Click="OnEmptyAddClicked" HorizontalAlignment="Center"
+                        <Button x:Name="HomeEmptyAddBtn" Content="{x:Bind ViewModel.LngEmptyAddButton, Mode=OneWay}" Click="OnEmptyAddClicked" HorizontalAlignment="Center"
                                 Background="#0078d4" Foreground="White" Padding="18,10" CornerRadius="8" FontWeight="SemiBold" />
                     </StackPanel>
                 </Border>

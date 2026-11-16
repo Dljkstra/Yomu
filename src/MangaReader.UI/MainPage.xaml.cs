@@ -465,6 +465,49 @@ public sealed partial class MainPage : Page
         dndCard.Child = dndStack;
         panel.Children.Add(dndCard);
 
+        // Opción 3: Apoyar al desarrollador en Ko-fi
+        var supportCard = new Border
+        {
+            Background = Application.Current.Resources.TryGetValue("AppCardBackgroundBrush", out var cBg3) && cBg3 is Brush cb3 ? cb3 : new SolidColorBrush(Color.FromArgb(255, 22, 26, 34)),
+            BorderBrush = Application.Current.Resources.TryGetValue("AppCardBorderBrush", out var cBd3) && cBd3 is Brush bd3 ? bd3 : new SolidColorBrush(Color.FromArgb(255, 37, 43, 55)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14)
+        };
+        var supportStack = new StackPanel { Spacing = 6 };
+        supportStack.Children.Add(new TextBlock
+        {
+            Text = loc["Suggestions_SupportTitle"],
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            FontSize = 14
+        });
+        supportStack.Children.Add(new TextBlock
+        {
+            Text = loc["Suggestions_SupportDesc"],
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12
+        });
+        var supportBtn = new Button
+        {
+            Content = loc["Suggestions_SupportBtn"],
+            Background = new SolidColorBrush(Color.FromArgb(255, 255, 94, 91)),
+            Foreground = new SolidColorBrush(Colors.White),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(12, 6, 12, 6),
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+        };
+        supportBtn.Click += async (s, e) =>
+        {
+            try
+            {
+                await Windows.System.Launcher.LaunchUriAsync(new Uri("https://ko-fi.com/d1jkstra"));
+            }
+            catch { }
+        };
+        supportStack.Children.Add(supportBtn);
+        supportCard.Child = supportStack;
+        panel.Children.Add(supportCard);
+
         var dialog = new ContentDialog
         {
             Title = isFirstRun ? loc["Suggestions_WelcomeTitle"] : loc["Suggestions_TipsTitle"],
