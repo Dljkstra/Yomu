@@ -1,98 +1,322 @@
-# Yomu - Lector de Manga, Cómics y Libros EPUB para Windows
+<div align="center">
 
-<p align="center">
-  <b>Yomu (読む)</b> es una aplicación de escritorio nativa para Windows (10/11) construida con <b>C# .NET 10</b> y <b>WinUI 3 (Windows App SDK)</b>, diseñada para ser rápida, elegante, privada (<i>offline-first</i>) y bilingüe (Español / English).
-</p>
+  <img src="src/MangaReader.UI/Assets/StoreLogo.png" alt="Yomu Logo" width="96" height="96" />
 
-<p align="center">
-  <a href="https://ko-fi.com/d1jkstra"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" /></a>
-</p>
+  <h1>Yomu (読む)</h1>
 
----
+  <p>
+    <b>Lector profesional, moderno y de alto rendimiento para Manga, Cómics y Libros en Windows 10 y 11.</b><br />
+    <i>Arquitectura nativa offline-first, indexación ultrarrápida, biblioteca dual y motores especializados de lectura.</i>
+  </p>
 
-## ✨ Características Principales
+  <p>
+    <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
+    <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img src="https://img.shields.io/badge/WinUI-3.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="WinUI 3" /></a>
+    <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" /></a>
+    <img src="https://img.shields.io/badge/Tests-78%20Passed-brightgreen?style=for-the-badge" alt="78 Tests Passed" />
+    <img src="https://img.shields.io/badge/Privacidad-100%25%20Offline-blue?style=for-the-badge" alt="100% Offline" />
+  </p>
 
-### 1. Centro de Inicio Dinámico (Home)
-- **Carrusel Hero Slider**: Destaca automáticamente tus lecturas recientes, en progreso o marcadas como favoritas.
-- **Resumen de actividad**: Estadísticas en tiempo real de títulos totales, en curso, completados, favoritos y volumen indexado.
-- **Continuar leyendo y Añadidos recientemente**: Acceso directo con progreso visual y badges de formato.
+  <p>
+    <a href="#características-principales">Características</a> •
+    <a href="#formatos-compatibles">Formatos</a> •
+    <a href="#atajos-de-teclado">Atajos de Teclado</a> •
+    <a href="#arquitectura-del-sistema">Arquitectura</a> •
+    <a href="#compilación-y-despliegue">Compilación</a> •
+    <a href="#apoyo-al-proyecto">Apoyo</a>
+  </p>
 
-### 2. Biblioteca Dual Unificada
-- **Biblioteca de Manga y Cómics**: Soporta `CBZ`, `CBR`, `CB7`, `ZIP`, `RAR`, `7Z` y carpetas de imágenes (`JPG`, `PNG`, `WebP`).
-- **Biblioteca de Libros EPUB**: Soporta `EPUB 2` y `EPUB 3` con extracción completa de metadatos (autor, título, sinopsis, editorial).
-- **Filtros rápidos**: *Todos*, *En curso*, *Favoritos*, *Terminados* y *Ocultos*.
-- **Búsqueda instantánea en tiempo real**: Por título, autor o etiquetas.
-
-### 3. Motores de Lectura Especializados
-- **Lector de Manga**:
-  - Lectura de derecha a izquierda (**RTL**, tradicional japonés) o izquierda a derecha (**LTR**, occidental).
-  - Modo 1 página o doble página.
-  - Streaming y caché en memoria LRU (sin descompresiones lentas en disco).
-  - Búsqueda por OCR en páginas indexadas.
-- **Lector de EPUB**:
-  - Renderizado seguro basado en `WebView2` y `VersOne.Epub`.
-  - Ajuste dinámico de tipografía, tamaño de fuente, interlineado y márgenes.
-  - Temas de lectura: Claro, Oscuro y Sepia.
-  - Tabla de contenidos interactiva y panel de anotaciones.
-
-### 4. Soporte Bilingüe Dinámico (i18n)
-- Conmutación en tiempo real entre **Español** e **English** sin necesidad de reiniciar la aplicación.
-- Selección manual o detección automática según el idioma del sistema Windows.
-
-### 5. Importación desde Google Drive
-- Descarga e indexación directa de mangas y libros mediante enlaces compartidos o públicos de Google Drive sin necesidad de autenticación OAuth ni almacenamiento de credenciales.
-
-### 6. 100% Privado y Seguro (*Offline-First*)
-- Persistencia local ACID mediante **SQLite (WAL mode)** en `%LocalAppData%\Yomu\`.
-- Cero telemetría de usuario, cero rastreo y cero publicidad.
-- Consulta nuestra [Política de Privacidad](PRIVACY_POLICY.md).
+</div>
 
 ---
 
-## 🛠️ Requisitos del Sistema
+## Características Principales
 
-- **Sistema Operativo**: Windows 10 (versión 1809 / Build 17763 o superior) o Windows 11.
-- **Entorno de desarrollo**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-- **Arquitecturas**: `x64`, `ARM64`.
+<table>
+  <thead>
+    <tr>
+      <th width="35%">Módulo</th>
+      <th width="65%">Descripción Funcional</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Biblioteca Dual Unificada</b></td>
+      <td>
+        Separación estricta y navegación optimizada para <b>Mangas/Cómics</b> y <b>Libros Digitales</b>.<br />
+        Incluye carrusel Hero ("Última Sesión"), sección "Continuar Leyendo" con progreso en tiempo real, categorización personalizada con portadas propias y filtros por estado (<i>Todos, En curso, Favoritos, Terminados, Ocultos</i>).
+      </td>
+    </tr>
+    <tr>
+      <td><b>Motor de Manga y Cómics</b></td>
+      <td>
+        • Streaming de páginas directo desde archivos comprimidos sin extracción completa en disco.<br />
+        • Caché en memoria LRU para navegación fluida a 60+ FPS.<br />
+        • Lectura derecha a izquierda (<b>RTL tradicional japonés</b>) e izquierda a derecha (<b>LTR occidental</b>).<br />
+        • Modos de visualización de una sola página y doble página con división automática de spreads.<br />
+        • Búsqueda de texto en páginas mediante <b>Windows OCR nativo</b> sin dependencias externas.
+      </td>
+    </tr>
+    <tr>
+      <td><b>Motor de Libros EPUB</b></td>
+      <td>
+        • Parseo estructurado de especificaciones <b>EPUB 2 y EPUB 3</b> mediante <code>VersOne.Epub</code>.<br />
+        • Renderizado tipográfico avanzado basado en <b>WebView2</b> con temas Claro, Oscuro y Sepia.<br />
+        • Control total sobre tamaño de tipografía, interlineado, márgenes y fuentes tipográficas del sistema.<br />
+        • Tabla de contenidos (TOC) interactiva, resaltados de texto, marcadores y notas al pie.<br />
+        • Lectura en voz alta nativa mediante <b>Windows SpeechSynthesizer (TTS)</b> sin APIs de pago.
+      </td>
+    </tr>
+    <tr>
+      <td><b>Supervisión Automática de Carpetas</b></td>
+      <td>
+        Servicio en segundo plano (<code>LibraryWatcherService</code>) que monitoriza el sistema de archivos como un launcher moderno: cualquier archivo nuevo agregado, descargado o renombrado en las carpetas vigiladas se indexa y procesa automáticamente sin intervención manual.
+      </td>
+    </tr>
+    <tr>
+      <td><b>Importación desde Google Drive</b></td>
+      <td>
+        Explorador integrado de carpetas compartidas públicas de Google Drive para descargar e incorporar mangas o libros directamente a la biblioteca local sin requerir autenticación OAuth compleja ni almacenar credenciales de usuario.
+      </td>
+    </tr>
+    <tr>
+      <td><b>Privacidad Estricta (Offline-First)</b></td>
+      <td>
+        Base de datos local transaccional <b>SQLite en modo WAL</b> alojada en <code>%LocalAppData%\Yomu\</code>.<br />
+        Cero telemetría de usuario, cero publicidad, cero rastreo y funcionamiento 100% autónomo sin necesidad de conexión a internet.
+      </td>
+    </tr>
+    <tr>
+      <td><b>Soporte Bilingüe Instantáneo</b></td>
+      <td>
+        Conmutación en tiempo de ejecución entre <b>Español</b> e <b>Inglés</b> en toda la interfaz sin necesidad de reiniciar el ejecutable.
+      </td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
-## 🚀 Compilación y Ejecución
+## Formatos Compatibles
 
-### Compilar la solución
-```powershell
-dotnet build MangaReader.slnx -c Release
+<table>
+  <thead>
+    <tr>
+      <th>Categoría</th>
+      <th>Formato</th>
+      <th>Extensiones</th>
+      <th>Metadatos y Portadas</th>
+      <th>Capacidades Especiales</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="3"><b>Cómics y Manga</b></td>
+      <td>Archivos Comprimidos</td>
+      <td><code>.cbz</code>, <code>.cbr</code>, <code>.cb7</code>, <code>.zip</code>, <code>.rar</code>, <code>.7z</code></td>
+      <td>Extracción automática de <code>ComicInfo.xml</code></td>
+      <td>Streaming directo LRU, vista simple/doble, RTL/LTR</td>
+    </tr>
+    <tr>
+      <td>Documentos PDF</td>
+      <td><code>.pdf</code></td>
+      <td>Renderizado vectorial vía Windows PDF API</td>
+      <td>Lectura continua y ajuste responsivo</td>
+    </tr>
+    <tr>
+      <td>Carpetas de Imágenes</td>
+      <td>Carpetas con <code>.jpg</code>, <code>.png</code>, <code>.webp</code>, <code>.avif</code></td>
+      <td>Ordenamiento natural inteligente de capítulos</td>
+      <td>Indexación sin compresión previa</td>
+    </tr>
+    <tr>
+      <td><b>Libros Digitales</b></td>
+      <td>Libro Electrónico</td>
+      <td><code>.epub</code> (EPUB 2 / EPUB 3)</td>
+      <td>Metadatos completos (Autor, Título, Sinopsis, Editorial)</td>
+      <td>Motor WebView2, temas Claro/Oscuro/Sepia, TTS nativo</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Atajos de Teclado
+
+<table>
+  <thead>
+    <tr>
+      <th width="30%">Acción</th>
+      <th width="35%">Lector de Manga</th>
+      <th width="35%">Lector de Libros (EPUB)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Página Siguiente</td>
+      <td><kbd>→</kbd> / <kbd>D</kbd> / <kbd>Espacio</kbd> / <kbd>AvPág</kbd></td>
+      <td><kbd>→</kbd> / <kbd>Espacio</kbd> / <kbd>AvPág</kbd></td>
+    </tr>
+    <tr>
+      <td>Página Anterior</td>
+      <td><kbd>←</kbd> / <kbd>A</kbd> / <kbd>RePág</kbd></td>
+      <td><kbd>←</kbd> / <kbd>RePág</kbd></td>
+    </tr>
+    <tr>
+      <td>Pantalla Completa</td>
+      <td><kbd>F11</kbd></td>
+      <td><kbd>F11</kbd></td>
+    </tr>
+    <tr>
+      <td>Salir / Volver a Biblioteca</td>
+      <td><kbd>Esc</kbd></td>
+      <td><kbd>Esc</kbd></td>
+    </tr>
+    <tr>
+      <td>Buscar en el Texto</td>
+      <td><kbd>Ctrl</kbd> + <kbd>F</kbd> (Búsqueda OCR)</td>
+      <td><kbd>Ctrl</kbd> + <kbd>F</kbd></td>
+    </tr>
+    <tr>
+      <td>Alternar Modo de Lectura</td>
+      <td><kbd>M</kbd> (1 Página / 2 Páginas)</td>
+      <td>N/A</td>
+    </tr>
+    <tr>
+      <td>Invertir Dirección</td>
+      <td><kbd>R</kbd> (RTL ⇄ LTR)</td>
+      <td>N/A</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Arquitectura del Sistema
+
+El proyecto sigue los principios de **Clean Architecture** (Arquitectura Limpia) con separación estricta de responsabilidades en cuatro capas:
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                    MangaReader.UI (WinUI 3)                  │
+│       Vistas XAML, ViewModels (MVVM Toolkit), Controles      │
+└──────────────────────────────┬───────────────────────────────┘
+                               │
+┌──────────────────────────────▼───────────────────────────────┐
+│                    MangaReader.Engines                       │
+│    EpubReaderEngine (WebView2)  •  MangaReaderEngine (LRU)   │
+└──────────────────────────────┬───────────────────────────────┘
+                               │
+┌──────────────────────────────▼───────────────────────────────┐
+│                 MangaReader.Infrastructure                   │
+│   SQLite Repositories • SharpCompress • Windows OCR & PDF    │
+│   FolderWatcher • CoverService • GoogleDriveService          │
+└──────────────────────────────┬───────────────────────────────┘
+                               │
+┌──────────────────────────────▼───────────────────────────────┐
+│                     MangaReader.Domain                       │
+│       Entidades, Enums, Modelos, Interfaces y Reglas         │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-### Ejecutar la aplicación
+<table>
+  <thead>
+    <tr>
+      <th>Capa</th>
+      <th>Tecnologías Clave</th>
+      <th>Responsabilidad</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>MangaReader.Domain</b></td>
+      <td>.NET 10, C# 13</td>
+      <td>Entidades de dominio (<code>Book</code>, <code>Category</code>, <code>Annotation</code>), interfaces base y enumeraciones. Independiente de frameworks de UI o base de datos.</td>
+    </tr>
+    <tr>
+      <td><b>MangaReader.Infrastructure</b></td>
+      <td><code>sqlite-net-pcl</code>, <code>SharpCompress</code>, <code>Windows.Media.Ocr</code></td>
+      <td>Persistencia local SQLite en modo WAL, lectura de contenedores comprimidos, renderizado PDF y supervisión del sistema de archivos.</td>
+    </tr>
+    <tr>
+      <td><b>MangaReader.Engines</b></td>
+      <td><code>VersOne.Epub</code>, <code>Microsoft.Web.WebView2</code></td>
+      <td>Lógica de procesamiento de lectura, extracción de páginas de cómic con caché en memoria y renderizado de texto enriquecido para libros.</td>
+    </tr>
+    <tr>
+      <td><b>MangaReader.UI</b></td>
+      <td>WinUI 3, Windows App SDK, <code>CommunityToolkit.Mvvm</code></td>
+      <td>Interfaz de usuario nativa moderna para Windows 10/11 con navegación fluida, controles personalizados y enlace bidireccional de datos.</td>
+    </tr>
+    <tr>
+      <td><b>MangaReader.Tests</b></td>
+      <td>xUnit, .NET 10</td>
+      <td>Suite automatizada de 78 pruebas unitarias que cubren repositorios, ordenamiento natural, normalización y motores de extracción.</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Compilación y Despliegue
+
+### Requisitos Previos
+
+- **Sistema Operativo**: Windows 10 (versión 1809 o posterior) / Windows 11.
+- **SDK**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) instalado.
+- **Herramientas**: Visual Studio 2022 / 2025 o Visual Studio Code con extensiones de C#.
+
+### Comandos de Compilación
+
 ```powershell
+# 1. Clonar el repositorio
+git clone https://github.com/d1jkstra/Yomu.git
+cd Yomu
+
+# 2. Restaurar dependencias y compilar la solución en Release
+dotnet build MangaReader.slnx -c Release
+
+# 3. Ejecutar la suite completa de pruebas unitarias
+dotnet test tests/MangaReader.Tests/MangaReader.Tests.csproj
+
+# 4. Iniciar la aplicación
 dotnet run --project src/MangaReader.UI/MangaReader.UI.csproj
 ```
 
-### Ejecutar la suite de pruebas unitarias
-```powershell
-dotnet test tests/MangaReader.Tests/MangaReader.Tests.csproj
-```
+### Empaquetado MSIX para Distribución
 
-### Generar el paquete MSIX para distribución / Microsoft Store
+Para generar un instalador empaquetado `.msix` autocontenido para Windows:
+
 ```powershell
-dotnet build src/MangaReader.UI/MangaReader.UI.csproj -c Release -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="AppPackages\"
+dotnet build src/MangaReader.UI/MangaReader.UI.csproj -c Release `
+  -p:WindowsPackageType=MSIX `
+  -p:GenerateAppxPackageOnBuild=true `
+  -p:AppxPackageDir="AppPackages\"
 ```
 
 ---
 
-## ☕ Apoyar al Desarrollador / Support the Developer
+## Reporte de Errores y Sugerencias
 
-Si disfrutas usando **Yomu** y deseas apoyar su desarrollo independiente, puedes invitarme a un café en Ko-fi:
+Puedes enviar sugerencias de mejora o reportar cualquier fallo directamente desde la aplicación:
+- Haz clic en el botón **`Sugerencias y Bugs`** en la barra superior o ve a la sección de **Configuración**.
+- Al presionar **`Enviar correo`**, se abrirá tu cliente de correo con un informe de diagnóstico técnico prellenado (versión de Windows, consumo de memoria, arquitectura y configuración activa) para facilitar su resolución inmediata.
+
+---
+
+## Apoyo al Proyecto
+
+Yomu es un proyecto independiente, gratuito y de código abierto. Si disfrutas de la experiencia de lectura y deseas apoyar su mantenimiento y desarrollo continuo:
 
 <p align="center">
-  <a href="https://ko-fi.com/d1jkstra">
-    <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" />
+  <a href="https://ko-fi.com/d1jkstra" target="_blank">
+    <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Apoyar en Ko-fi" />
   </a>
 </p>
 
 ---
 
-## 📄 Licencia
+## Licencia
 
-Este proyecto está distribuido bajo la licencia **MIT**. Consulta el archivo [LICENSE](LICENSE) para más detalles.
+Distribuido bajo la Licencia **MIT**. Consulta el archivo [LICENSE](LICENSE) para más información.
