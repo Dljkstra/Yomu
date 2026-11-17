@@ -97,6 +97,10 @@ public partial class BookDetailViewModel : ObservableObject
             && shelfContext != null
             && shelfContext.OrderByDescending(b => b.LastRead ?? DateTime.MinValue).FirstOrDefault()?.Id == book.Id;
 
+        // Cargar inmediatamente las categorías disponibles para el tipo de contenido
+        await LoadCategoriesAsync();
+        if (opId != _currentOperationId) return;
+
         // Inmediatamente derivar campos y reconstruir UI de forma sincrónica para que la vista
         // nunca muestre los datos del libro anterior mientras los procesos asíncronos trabajan.
         RefreshDerived();
@@ -315,7 +319,7 @@ public partial class BookDetailViewModel : ObservableObject
         foreach (var c in cats) AvailableCategories.Add(c);
     }
 
-    public async Task SetCategoryAsync(string? categoryId)
+    public virtual async Task SetCategoryAsync(string? categoryId)
     {
         var b = Current;
         if (b == null) return;

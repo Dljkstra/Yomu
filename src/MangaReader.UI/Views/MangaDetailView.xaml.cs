@@ -31,6 +31,12 @@ public sealed partial class MangaDetailView : UserControl
             RebuildChapters();
         };
 
+        // Al cargar o cambiar las categorías disponibles, reconstruir el combobox de inmediato
+        ViewModel.AvailableCategories.CollectionChanged += (s, e) =>
+        {
+            DispatcherQueue.TryEnqueue(UpdateCategoryCombo);
+        };
+
         ViewModel.PropertyChanged += (s, e) =>
         {
             if (e.PropertyName == nameof(MangaDetailViewModel.Current))

@@ -277,4 +277,23 @@ public partial class MangaDetailViewModel : BookDetailViewModel
     {
         if (chapter != null) RaiseRequestOpenReader(chapter);
     }
+
+    /// <summary>
+    /// Asigna la categoría seleccionada al manga actual y a todos los capítulos que integran la serie.
+    /// </summary>
+    public override async Task SetCategoryAsync(string? categoryId)
+    {
+        await base.SetCategoryAsync(categoryId);
+        if (Chapters.Count > 1)
+        {
+            foreach (var ch in Chapters)
+            {
+                if (ch.CategoryId != categoryId)
+                {
+                    ch.CategoryId = categoryId;
+                    await AppServices.BookRepository.UpdateAsync(ch);
+                }
+            }
+        }
+    }
 }

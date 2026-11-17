@@ -2,7 +2,7 @@
 
   <img src="src/MangaReader.UI/Assets/StoreLogo.png" alt="Yomu Logo" width="96" height="96" />
 
-  <h1>Yomu (読む)</h1>
+  <h1>Yomu</h1>
 
   <p>
     <b>Lector profesional, moderno y de alto rendimiento para Manga, Cómics y Libros en Windows 10 y 11.</b><br />

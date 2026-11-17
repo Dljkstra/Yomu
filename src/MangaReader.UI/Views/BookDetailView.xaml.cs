@@ -32,6 +32,10 @@ public sealed partial class BookDetailView : UserControl
                 Bindings.Update();
             }
         };
+        ViewModel.AvailableCategories.CollectionChanged += (s, e) =>
+        {
+            DispatcherQueue.TryEnqueue(UpdateCategoryCombo);
+        };
         Loaded += (s, e) => ApplyLocalization();
         Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
     }
