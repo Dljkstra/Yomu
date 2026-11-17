@@ -55,8 +55,8 @@
                 <TextBlock x:Name="DriveDestLabel" Text="Destino de importación:" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource AppTextSecondaryBrush}" />
                 <ComboBox x:Name="DriveDestCombo" SelectedIndex="0" VerticalAlignment="Center" FontSize="12" MinWidth="200">
                     <ComboBoxItem x:Name="DriveDestItemAsk" Content="Preguntar al descargar" Tag="Ask" />
-                    <ComboBoxItem x:Name="DriveDestItemBooks" Content="📚 Biblioteca de Libros" Tag="Book" />
-                    <ComboBoxItem x:Name="DriveDestItemManga" Content="🎨 Biblioteca de Manga" Tag="Manga" />
+                    <ComboBoxItem x:Name="DriveDestItemBooks" Content="Biblioteca de Libros" Tag="Book" />
+                    <ComboBoxItem x:Name="DriveDestItemManga" Content="Biblioteca de Manga" Tag="Manga" />
                 </ComboBox>
             </StackPanel>
 

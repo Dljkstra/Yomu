@@ -16,7 +16,7 @@ asociaciones de fichero, rutas de datos). Lo que queda es el proceso de
   - `DisplayName`/`PublisherDisplayName` = "Stitch Reader".
   - `FileTypeAssociations` para `.cbz/.cbr/.cb7/.pdf` y `.epub`.
   - Capacidad `runFullTrust` (OCR en CPU; `systemAIModels` ya eliminada).
-  - ⚠️ `Identity.Publisher="CN=AppPublisher"` y `Name=DF37E83C-...` son **provisionales**.
+  - Nota: `Identity.Publisher="CN=AppPublisher"` y `Name=DF37E83C-...` son **provisionales**.
 - `src/MangaReader.UI/Properties/PublishProfiles/win-x64-msix.pubxml`
   - Genera un `.msix` x64 self-contained firmado con un **certificado de prueba**.
 - `src/MangaReader.UI/Services/DataPaths.cs`

@@ -39,7 +39,7 @@ public class FolderScannerService : IFolderScannerService
         ".git", ".vs", ".idea", ".vscode", "windows", "program files", "temp", "tmp"
     };
 
-    // XmlSerializer genera asmáticos dinámicos: se reutiliza la misma instancia (es thread-safe)
+    // XmlSerializer genera ensamblados dinámicos: se reutiliza la misma instancia (es thread-safe)
     private static readonly XmlSerializer ComicInfoSerializer = new(typeof(ComicInfo));
 
     // Mismo criterio de imagen que el motor de lectura para que TotalPages coincida

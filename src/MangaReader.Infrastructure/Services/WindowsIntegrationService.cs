@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using Microsoft.Win32;
 
 namespace MangaReader.Infrastructure.Services;
 
+[SupportedOSPlatform("windows")]
 public static class WindowsIntegrationService
 {
     private static readonly string[] SupportedExtensions = new[]
