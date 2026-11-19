@@ -459,7 +459,7 @@ public sealed partial class MangaLibraryView : UserControl
         var folder = await picker.PickSingleFolderAsync();
         if (folder != null)
         {
-            await ViewModel.ImportFileAsync(folder.Path);
+            await ViewModel.ImportFolderAsync(folder.Path);
         }
     }
 }

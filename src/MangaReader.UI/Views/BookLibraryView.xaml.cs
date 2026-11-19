@@ -100,7 +100,7 @@ public sealed partial class BookLibraryView : UserControl
         var folder = await picker.PickSingleFolderAsync();
         if (folder != null)
         {
-            await ViewModel.ImportFileAsync(folder.Path);
+            await ViewModel.ImportFolderAsync(folder.Path);
         }
     }
 

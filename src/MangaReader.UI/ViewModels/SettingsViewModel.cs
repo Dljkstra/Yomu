@@ -157,6 +157,33 @@ public partial class SettingsViewModel : ObservableObject
 
         await _settingsRepository.AddWatchedFolderAsync(folder);
         await LoadWatchedFoldersAsync();
+
+        // Iniciar inmediatamente la vigilancia y el escaneo en segundo plano para descubrir
+        // los libros ya existentes en la carpeta sin requerir pulsar ningún botón manual.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Services.AppServices.WatcherService.RefreshWatchersAsync();
+                ContentType? targetType = null;
+                if (folder.Path.Contains("Libro", StringComparison.OrdinalIgnoreCase) ||
+                    folder.Path.Contains("Book", StringComparison.OrdinalIgnoreCase))
+                {
+                    targetType = ContentType.Book;
+                }
+                else if (folder.Path.Contains("Manga", StringComparison.OrdinalIgnoreCase) ||
+                         folder.Path.Contains("Comic", StringComparison.OrdinalIgnoreCase))
+                {
+                    targetType = ContentType.Manga;
+                }
+
+                await _scannerService.ScanFolderAsync(folder.Path, folder.Recursive, targetContentType: targetType);
+                folder.LastScanned = DateTime.UtcNow;
+                await _settingsRepository.UpdateWatchedFolderAsync(folder);
+                Services.AppServices.WatcherService.NotifyLibraryChanged();
+            }
+            catch { }
+        });
     }
 
     [RelayCommand]

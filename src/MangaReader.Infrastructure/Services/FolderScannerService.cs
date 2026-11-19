@@ -52,7 +52,8 @@ public class FolderScannerService : IFolderScannerService
         string folderPath,
         bool recursive,
         IProgress<ScanProgressReport>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        ContentType? targetContentType = null)
     {
         if (!Directory.Exists(folderPath)) return;
 
@@ -189,6 +190,17 @@ public class FolderScannerService : IFolderScannerService
                 continue;
             }
 
+            var assignedContentType = targetContentType ?? detection.SuggestedContentType;
+            if (!targetContentType.HasValue && detection.Format == FormatType.Pdf)
+            {
+                if (file.Contains("Libro", StringComparison.OrdinalIgnoreCase) ||
+                    file.Contains("Book", StringComparison.OrdinalIgnoreCase) ||
+                    file.Contains("Novel", StringComparison.OrdinalIgnoreCase))
+                {
+                    assignedContentType = ContentType.Book;
+                }
+            }
+
             var fileInfo = new FileInfo(file);
             var book = new Book
             {
@@ -197,7 +209,7 @@ public class FolderScannerService : IFolderScannerService
                 FileSize = fileInfo.Length,
                 DateAdded = DateTime.UtcNow,
                 Format = detection.Format,
-                ContentType = detection.SuggestedContentType,
+                ContentType = assignedContentType,
                 Title = Path.GetFileNameWithoutExtension(fileInfo.Name),
                 QuickHash = quickHash
             };

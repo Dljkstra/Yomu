@@ -107,6 +107,24 @@ public class FolderScannerServiceTests : IDisposable
         Assert.Equal(3, imported.Count);
     }
 
+    [Fact]
+    public async Task ScanFolder_WithTargetContentType_AssignsSpecifiedContentType()
+    {
+        string bookDir = Path.Combine(_testRoot, "LibrosEspeciales");
+        Directory.CreateDirectory(bookDir);
+
+        await File.WriteAllBytesAsync(
+            Path.Combine(bookDir, "documento.pdf"),
+            "%PDF-1.7\n1 0 obj\n<<>>\nendobj"u8.ToArray());
+
+        await _scanner.ScanFolderAsync(bookDir, recursive: false, targetContentType: ContentType.Book);
+
+        var books = await _bookRepo.GetAllAsync();
+        var added = books.FirstOrDefault(b => b.FilePath.EndsWith("documento.pdf"));
+        Assert.NotNull(added);
+        Assert.Equal(ContentType.Book, added!.ContentType);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

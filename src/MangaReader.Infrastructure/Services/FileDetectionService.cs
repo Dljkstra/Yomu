@@ -75,7 +75,10 @@ public class FileDetectionService : IFileDetectionService
             if (header[0] == 0x25 && header[1] == 0x50 && header[2] == 0x44 && header[3] == 0x46)
             {
                 result.Format = FormatType.Pdf;
-                result.SuggestedContentType = ContentType.Manga;
+                bool isLikelyBook = filePath.Contains("libro", StringComparison.OrdinalIgnoreCase) ||
+                                    filePath.Contains("book", StringComparison.OrdinalIgnoreCase) ||
+                                    filePath.Contains("novel", StringComparison.OrdinalIgnoreCase);
+                result.SuggestedContentType = isLikelyBook ? ContentType.Book : ContentType.Manga;
                 result.RealMimeType = "application/pdf";
                 result.IsValidArchive = false;
                 return result;

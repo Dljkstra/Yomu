@@ -306,8 +306,34 @@ public partial class BookLibraryViewModel : ObservableObject
         await LoadBooksAsync();
     }
 
+    public async Task ImportFolderAsync(string folderPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) return;
+
+        var watched = await AppServices.SettingsRepository.GetWatchedFoldersAsync();
+        if (!watched.Any(w => w.Path.Equals(folderPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            await AppServices.SettingsRepository.AddWatchedFolderAsync(new WatchedFolder
+            {
+                Path = folderPath,
+                Recursive = true
+            });
+            await AppServices.WatcherService.RefreshWatchersAsync();
+        }
+
+        await AppServices.ScannerService.ScanFolderAsync(folderPath, recursive: true, targetContentType: ContentType.Book);
+        await LoadBooksAsync();
+        AppServices.WatcherService.NotifyLibraryChanged();
+    }
+
     public async Task ImportFileAsync(string filePath)
     {
+        if (Directory.Exists(filePath))
+        {
+            await ImportFolderAsync(filePath);
+            return;
+        }
+
         if (!File.Exists(filePath)) return;
 
         var detection = await _detectionService.DetectFileAsync(filePath);
@@ -326,9 +352,11 @@ public partial class BookLibraryViewModel : ObservableObject
             QuickHash = _detectionService.ComputeQuickHash(filePath)
         };
 
+        await AppServices.ScannerService.PopulateMetadataAsync(book);
         book.CoverPath = await _coverService.GetOrCreateCoverAsync(book);
         await _bookRepository.AddAsync(book);
         await LoadBooksAsync();
+        AppServices.WatcherService.NotifyLibraryChanged();
     }
 
     public void ResumeFeaturedBook()

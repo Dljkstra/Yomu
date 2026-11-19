@@ -17,6 +17,8 @@ public class LibraryWatcherService
 
     public event Action? OnLibraryChanged;
 
+    public void NotifyLibraryChanged() => OnLibraryChanged?.Invoke();
+
     public LibraryWatcherService(
         ISettingsRepository settingsRepository,
         IFolderScannerService scannerService,
@@ -34,6 +36,51 @@ public class LibraryWatcherService
     public async Task StartAsync()
     {
         await RefreshWatchersAsync();
+
+        // Escaneo inicial en segundo plano de todas las carpetas vigiladas:
+        // si la carpeta ya tenía libros o se agregaron mientras la app estaba cerrada,
+        // se descubren y añaden de forma transparente sin requerir pulsar ningún botón.
+        _ = ScanAllFoldersInBackgroundAsync();
+    }
+
+    public async Task ScanAllFoldersInBackgroundAsync()
+    {
+        try
+        {
+            var watchedFolders = await _settingsRepository.GetWatchedFoldersAsync();
+            bool anyAdded = false;
+            foreach (var folder in watchedFolders.Where(f => !f.IsPaused && Directory.Exists(f.Path)))
+            {
+                var progress = new Progress<ScanProgressReport>(r =>
+                {
+                    if (r.FilesAdded > 0) anyAdded = true;
+                });
+
+                ContentType? targetType = null;
+                if (folder.Path.Contains("Libro", StringComparison.OrdinalIgnoreCase) ||
+                    folder.Path.Contains("Book", StringComparison.OrdinalIgnoreCase) ||
+                    folder.Path.Contains("Novel", StringComparison.OrdinalIgnoreCase))
+                {
+                    targetType = ContentType.Book;
+                }
+                else if (folder.Path.Contains("Manga", StringComparison.OrdinalIgnoreCase) ||
+                         folder.Path.Contains("Comic", StringComparison.OrdinalIgnoreCase))
+                {
+                    targetType = ContentType.Manga;
+                }
+
+                await _scannerService.ScanFolderAsync(folder.Path, folder.Recursive, progress, default, targetType);
+            }
+
+            if (anyAdded)
+            {
+                OnLibraryChanged?.Invoke();
+            }
+        }
+        catch
+        {
+            // Ignorar errores en escaneo proactivo de inicio
+        }
     }
 
     public async Task RefreshWatchersAsync()
@@ -50,12 +97,26 @@ public class LibraryWatcherService
                     var watcher = new FileSystemWatcher(folder.Path)
                     {
                         IncludeSubdirectories = folder.Recursive,
-                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
+                                       NotifyFilters.LastWrite | NotifyFilters.Size |
+                                       NotifyFilters.CreationTime,
+                        InternalBufferSize = 65536,
                         EnableRaisingEvents = true
                     };
 
-                    watcher.Created += (s, e) => OnFileCreatedOrChanged(e.FullPath);
-                    watcher.Renamed += (s, e) => OnFileCreatedOrChanged(e.FullPath);
+                    watcher.Created += (s, e) => OnFileSystemEvent(e.FullPath);
+                    watcher.Changed += (s, e) => OnFileSystemEvent(e.FullPath);
+                    watcher.Renamed += (s, e) => OnFileRenamed(e.OldFullPath, e.FullPath);
+                    watcher.Deleted += (s, e) => OnFileDeleted(e.FullPath);
+                    watcher.Error += (s, e) =>
+                    {
+                        _ = Task.Run(async () =>
+                        {
+                            await Task.Delay(2000);
+                            await RefreshWatchersAsync();
+                            await ScanAllFoldersInBackgroundAsync();
+                        });
+                    };
 
                     _watchers.Add(watcher);
                 }
@@ -85,32 +146,54 @@ public class LibraryWatcherService
         _watchers.Clear();
     }
 
-    private void OnFileCreatedOrChanged(string filePath)
+    private void OnFileSystemEvent(string path)
     {
-        var ext = Path.GetExtension(filePath);
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        // Si se agregó o modificó una subcarpeta completa dentro de la carpeta vigilada:
+        if (Directory.Exists(path))
+        {
+            _pendingDebounceTimers.AddOrUpdate(path,
+                p => new Timer(async _ =>
+                {
+                    _pendingDebounceTimers.TryRemove(p, out var t);
+                    t?.Dispose();
+                    await _scannerService.ScanFolderAsync(p, recursive: true);
+                    OnLibraryChanged?.Invoke();
+                }, null, 1500, Timeout.Infinite),
+                (p, existingTimer) =>
+                {
+                    existingTimer.Change(1500, Timeout.Infinite);
+                    return existingTimer;
+                });
+            return;
+        }
+
+        var ext = Path.GetExtension(path);
         if (string.IsNullOrEmpty(ext)) return;
 
         // Descartar de inmediato archivos temporales, imágenes sueltas o no soportados:
         // el watcher solo indexa documentos (PDF/EPUB/cómics), nunca imágenes individuales.
-        if (filePath.EndsWith(".crdownload", StringComparison.OrdinalIgnoreCase) ||
-            filePath.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ||
-            filePath.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+        if (path.EndsWith(".crdownload", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".download", StringComparison.OrdinalIgnoreCase) ||
             !FileDetectionService.DocumentExtensions.Contains(ext))
         {
             return;
         }
 
-        // Debounce para esperar a que termine de escribirse el archivo (ej. descarga o copia en progreso)
-        _pendingDebounceTimers.AddOrUpdate(filePath,
-            path => new Timer(async _ => await ProcessDiscoveredFileAsync(path), null, 2500, Timeout.Infinite),
-            (path, existingTimer) =>
+        // Debounce para esperar a que termine de escribirse/copiarse el archivo
+        _pendingDebounceTimers.AddOrUpdate(path,
+            p => new Timer(async _ => await ProcessDiscoveredFileAsync(p), null, 1500, Timeout.Infinite),
+            (p, existingTimer) =>
             {
-                existingTimer.Change(2500, Timeout.Infinite);
+                existingTimer.Change(1500, Timeout.Infinite);
                 return existingTimer;
             });
     }
 
-    private async Task ProcessDiscoveredFileAsync(string filePath)
+    private async Task ProcessDiscoveredFileAsync(string filePath, int retryCount = 0)
     {
         _pendingDebounceTimers.TryRemove(filePath, out var timer);
         timer?.Dispose();
@@ -118,6 +201,22 @@ public class LibraryWatcherService
         try
         {
             if (!File.Exists(filePath)) return;
+
+            // Comprobar si el archivo aún está bloqueado por copia en progreso en Windows
+            if (!IsFileReady(filePath))
+            {
+                if (retryCount < 6)
+                {
+                    _pendingDebounceTimers.AddOrUpdate(filePath,
+                        p => new Timer(async _ => await ProcessDiscoveredFileAsync(p, retryCount + 1), null, 1500, Timeout.Infinite),
+                        (p, existingTimer) =>
+                        {
+                            existingTimer.Change(1500, Timeout.Infinite);
+                            return existingTimer;
+                        });
+                    return;
+                }
+            }
 
             // Comprobar si ya está en la biblioteca
             if (await _bookRepository.ExistsByPathAsync(filePath)) return;
@@ -130,6 +229,20 @@ public class LibraryWatcherService
             if (existingByHash != null) return;
 
             var fileInfo = new FileInfo(filePath);
+
+            ContentType contentType = detection.SuggestedContentType;
+            if (filePath.Contains("Libro", StringComparison.OrdinalIgnoreCase) ||
+                filePath.Contains("Book", StringComparison.OrdinalIgnoreCase) ||
+                filePath.Contains("Novel", StringComparison.OrdinalIgnoreCase))
+            {
+                contentType = ContentType.Book;
+            }
+            else if (filePath.Contains("Manga", StringComparison.OrdinalIgnoreCase) ||
+                     filePath.Contains("Comic", StringComparison.OrdinalIgnoreCase))
+            {
+                contentType = ContentType.Manga;
+            }
+
             var book = new Book
             {
                 FilePath = filePath,
@@ -137,21 +250,93 @@ public class LibraryWatcherService
                 FileSize = fileInfo.Length,
                 DateAdded = DateTime.UtcNow,
                 Format = detection.Format,
-                ContentType = detection.SuggestedContentType,
+                ContentType = contentType,
                 Title = Path.GetFileNameWithoutExtension(fileInfo.Name),
                 QuickHash = quickHash
             };
 
+            // Extracción completa de metadatos (título, autor, capítulos, etc.)
+            await _scannerService.PopulateMetadataAsync(book);
+
+            // Generación de portada
             await _coverService.GetOrCreateCoverAsync(book);
+
             await _bookRepository.AddAsync(book);
 
             // Notificar a las vistas que la biblioteca se actualizó automáticamente
             OnLibraryChanged?.Invoke();
         }
+        catch (IOException)
+        {
+            // Reintentar si hubo conflicto de E/S por copia activa
+            if (retryCount < 6)
+            {
+                _pendingDebounceTimers.AddOrUpdate(filePath,
+                    p => new Timer(async _ => await ProcessDiscoveredFileAsync(p, retryCount + 1), null, 1500, Timeout.Infinite),
+                    (p, existingTimer) =>
+                    {
+                        existingTimer.Change(1500, Timeout.Infinite);
+                        return existingTimer;
+                    });
+            }
+        }
         catch
         {
-            // Proteger de excepciones de bloqueo de archivo temporal
+            // Proteger de excepciones transitorias
         }
+    }
+
+    private static bool IsFileReady(string path)
+    {
+        try
+        {
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            return stream.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void OnFileDeleted(string filePath)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var book = await _bookRepository.GetByPathAsync(filePath);
+                if (book != null)
+                {
+                    await _bookRepository.DeleteAsync(book.Id);
+                    OnLibraryChanged?.Invoke();
+                }
+            }
+            catch { }
+        });
+    }
+
+    private void OnFileRenamed(string oldPath, string newPath)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var book = await _bookRepository.GetByPathAsync(oldPath);
+                if (book != null)
+                {
+                    book.FilePath = newPath;
+                    book.FileName = Path.GetFileName(newPath);
+                    await _bookRepository.UpdateAsync(book);
+                    OnLibraryChanged?.Invoke();
+                }
+                else
+                {
+                    OnFileSystemEvent(newPath);
+                }
+            }
+            catch { }
+        });
     }
 
     public async Task<(string mangaFolder, string booksFolder)> SetupDefaultRecommendedFoldersAsync()
@@ -189,8 +374,8 @@ public class LibraryWatcherService
         // Escaneo inicial de las nuevas carpetas
         _ = Task.Run(async () =>
         {
-            await _scannerService.ScanFolderAsync(mangaFolder, true);
-            await _scannerService.ScanFolderAsync(booksFolder, true);
+            await _scannerService.ScanFolderAsync(mangaFolder, true, targetContentType: ContentType.Manga);
+            await _scannerService.ScanFolderAsync(booksFolder, true, targetContentType: ContentType.Book);
             OnLibraryChanged?.Invoke();
         });
 

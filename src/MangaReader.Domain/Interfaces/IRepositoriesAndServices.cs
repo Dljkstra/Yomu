@@ -135,7 +135,8 @@ public interface IFolderScannerService
         string folderPath,
         bool recursive,
         IProgress<ScanProgressReport>? progress = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        ContentType? targetContentType = null);
 
     Task ScanAllWatchedFoldersAsync(
         IProgress<ScanProgressReport>? progress = null,
