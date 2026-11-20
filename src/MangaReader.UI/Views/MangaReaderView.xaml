@@ -28,7 +28,8 @@
                       VerticalContentAlignment="Center"
                       ViewChanged="OnScrollViewChanged"
                       SizeChanged="OnScrollViewerSizeChanged">
-            <Grid x:Name="PageHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid x:Name="PageHost" HorizontalAlignment="Center"
+                  VerticalAlignment="{x:Bind VerticalHostAlignment(ViewModel.IsVerticalMode), Mode=OneWay}">
                 <Grid.RenderTransform>
                     <ScaleTransform ScaleX="{x:Bind ViewModel.CropScale, Mode=OneWay}"
                                     ScaleY="{x:Bind ViewModel.CropScale, Mode=OneWay}" />
@@ -40,21 +41,32 @@
                        MaxHeight="{Binding ElementName=PageScrollViewer, Path=ViewportHeight}"
                        MaxWidth="{Binding ElementName=PageScrollViewer, Path=ViewportWidth}" />
 
-                <!-- Modo doble página: izquierda/derecha ya ordenadas según RTL/LTR por el ViewModel -->
-                <StackPanel Orientation="Horizontal" Spacing="4"
-                            Visibility="{x:Bind Vis(ViewModel.ShowPairImages), Mode=OneWay}">
-                    <Image Source="{x:Bind ViewModel.LeftImage, Mode=OneWay}"
+                <!-- Modo doble página: izquierda/derecha en cuadrícula de 2 columnas proporcionales -->
+                <Grid Visibility="{x:Bind Vis(ViewModel.ShowPairImages), Mode=OneWay}"
+                      MaxWidth="{Binding ElementName=PageScrollViewer, Path=ViewportWidth}"
+                      MaxHeight="{Binding ElementName=PageScrollViewer, Path=ViewportHeight}"
+                      ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Grid.Column="0" Source="{x:Bind ViewModel.LeftImage, Mode=OneWay}"
                            Stretch="Uniform"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
                            MaxHeight="{Binding ElementName=PageScrollViewer, Path=ViewportHeight}" />
-                    <Image Source="{x:Bind ViewModel.RightImage, Mode=OneWay}"
+                    <Image Grid.Column="1" Source="{x:Bind ViewModel.RightImage, Mode=OneWay}"
                            Stretch="Uniform"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Center"
                            MaxHeight="{Binding ElementName=PageScrollViewer, Path=ViewportHeight}" />
-                </StackPanel>
+                </Grid>
 
-                <!-- Modo vertical (webtoon): ancho completo, desplazamiento continuo -->
+                <!-- Modo vertical (webtoon): ancho ergonómico centrado, desplazamiento continuo -->
                 <Image x:Name="VerticalImage"
                        Source="{x:Bind ViewModel.PrimaryImage, Mode=OneWay}"
                        Stretch="Uniform"
+                       HorizontalAlignment="Center"
                        Visibility="{x:Bind Vis(ViewModel.IsVerticalMode), Mode=OneWay}" />
             </Grid>
         </ScrollViewer>

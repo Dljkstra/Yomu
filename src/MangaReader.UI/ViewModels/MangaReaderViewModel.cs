@@ -12,8 +12,6 @@ namespace MangaReader.UI.ViewModels;
 
 public partial class MangaReaderViewModel : ObservableObject
 {
-    private const double SpreadAspectRatioThreshold = 1.15;
-
     private readonly IBookRepository _bookRepository;
     private IMangaReaderEngine? _engine;
     private Book? _currentBook;
@@ -401,10 +399,7 @@ public partial class MangaReaderViewModel : ObservableObject
             var primary = primaryTask.Result;
             var secondary = secondaryTask.Result;
 
-            // Detección de doble pliego (spread): si alguna imagen es panorámica, no se empareja
-            bool showPair = secondary != null
-                            && !IsSpread(primary)
-                            && !IsSpread(secondary);
+            bool showPair = wantsPair && secondary != null;
 
             PrimaryImage = primary;
             SecondaryImage = showPair ? secondary : null;
@@ -426,15 +421,6 @@ public partial class MangaReaderViewModel : ObservableObject
         {
             IsLoading = false;
         }
-    }
-
-    private static bool IsSpread(ImageSource? image)
-    {
-        if (image is BitmapImage bitmap && bitmap.PixelHeight > 0)
-        {
-            return (double)bitmap.PixelWidth / bitmap.PixelHeight >= SpreadAspectRatioThreshold;
-        }
-        return false;
     }
 
     private void StartPreloading()

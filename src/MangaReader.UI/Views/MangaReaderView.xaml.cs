@@ -79,6 +79,9 @@ public sealed partial class MangaReaderView : UserControl
 
     private bool Not(bool value) => !value;
 
+    private VerticalAlignment VerticalHostAlignment(bool isVertical)
+        => isVertical ? VerticalAlignment.Top : VerticalAlignment.Center;
+
     private string BookmarkGlyph(bool isBookmarked) => isBookmarked ? "\uE77B" : "\uE8A4";
 
     private Microsoft.UI.Xaml.Media.Brush BookmarkBrush(bool isBookmarked)
@@ -170,7 +173,12 @@ public sealed partial class MangaReaderView : UserControl
         double width = PageScrollViewer.ViewportWidth;
         if (width > 1)
         {
-            VerticalImage.Width = width;
+            // En monitores de escritorio (1080p, 1440p, 4K), estirar la imagen al 100% del ancho del monitor
+            // (1920px+) hace que los paneles de manga/webtoon se agranden excesivamente volviéndose ilegibles.
+            // Acotamos a un ancho máximo ergonómico de lectura (800px) centrado en pantalla, tal como hacen
+            // los visores de Webtoons y Tachiyomi en escritorio.
+            double targetWidth = Math.Min(width, 800);
+            VerticalImage.Width = targetWidth;
         }
     }
 
