@@ -35,7 +35,13 @@ public partial class Book : ObservableObject
     public string? Language { get; set; }
     public string? Publisher { get; set; }
     public string? Genre { get; set; }
-    public string? Description { get; set; }
+
+    private string? _description;
+    public string? Description
+    {
+        get => _description;
+        set => SetProperty(ref _description, MangaReader.Domain.Common.SynopsisSanitizer.Clean(value));
+    }
 
     [ObservableProperty]
     private string? _coverPath;

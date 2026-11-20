@@ -27,24 +27,27 @@ public static class SynopsisSanitizer
         // 1. Strip loose HTML tags
         s = HtmlTag.Replace(s, " ");
 
-        // 2. Links [text](url) -> text; images ![alt](url) -> ""
+        // 2. Decode HTML entities (&nbsp;, &quot;, &#39;, &aacute;, etc.)
+        s = System.Net.WebUtility.HtmlDecode(s);
+
+        // 3. Links [text](url) -> text; images ![alt](url) -> ""
         s = ImageLink.Replace(s, " ");
         s = TextLink.Replace(s, "$1");
 
-        // 3. Horizontal rules on their own line (___, ---, ***) — done before
+        // 4. Horizontal rules on their own line (___, ---, ***) — done before
         //    emphasis mangling so "___" is not reduced to a stray "_".
         s = HorizontalRule.Replace(s, " ");
         s = s.Replace("___", string.Empty);
 
-        // 4. Emphasis markers and headings
+        // 5. Emphasis markers and headings
         s = s.Replace("**", "").Replace("__", "");
         s = Heading.Replace(s, "");
 
-        // 5. Common HTML entities
+        // 6. Common HTML entities fallbacks
         s = s.Replace("&lt;", "<").Replace("&gt;", ">").Replace("&amp;", "&")
              .Replace("&quot;", "\"").Replace("&#039;", "'").Replace("&rsquo;", "'").Replace("&nbsp;", " ");
 
-        // 6. Collapse spaces and repeated line breaks
+        // 7. Collapse spaces and repeated line breaks
         s = InlineSpaces.Replace(s, " ");
         s = BlankLines.Replace(s, "\n");
         s = s.Trim();
@@ -53,12 +56,15 @@ public static class SynopsisSanitizer
     }
 
     /// <summary>
-    /// Detects leftovers of uncleaned Markdown in a stored synopsis (emphasis,
-    /// links, or a horizontal rule), a sign that it should be re-sanitized.
+    /// Detects leftovers of uncleaned HTML/Markdown in a stored synopsis,
+    /// a sign that it should be re-sanitized.
     /// </summary>
     public static bool LooksLikeRawMarkdown(string? text)
         => !string.IsNullOrWhiteSpace(text)
-        && (text.Contains("**", StringComparison.Ordinal)
+        && (text.Contains('<', StringComparison.Ordinal)
+            || text.Contains("&nbsp;", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("&quot;", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("**", StringComparison.Ordinal)
             || text.Contains("](", StringComparison.Ordinal)
             || text.Contains("___", StringComparison.Ordinal)
             || HorizontalRule.IsMatch(text));
