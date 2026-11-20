@@ -137,13 +137,14 @@ public class SqliteRepositoryTests : IDisposable
 
         await _bookRepo.AddAsync(book);
 
-        await _bookRepo.UpdateProgressAsync(book.Id, 45, 150, 30.0);
+        await _bookRepo.UpdateProgressAsync(book.Id, 45, 150, 30.0, scrollOffset: 450.5);
 
         var updated = await _bookRepo.GetByIdAsync(book.Id);
         Assert.NotNull(updated);
         Assert.Equal(45, updated.CurrentPage);
         Assert.Equal(150, updated.TotalPages);
         Assert.Equal(30.0, updated.ReadingPosition);
+        Assert.Equal(450.5, updated.ScrollOffset);
         Assert.NotNull(updated.LastRead);
     }
 

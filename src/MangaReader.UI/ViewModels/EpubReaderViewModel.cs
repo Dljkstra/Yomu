@@ -134,9 +134,45 @@ public partial class EpubReaderViewModel : ObservableObject
         // Restaurar capítulo a partir de CurrentPage o CurrentChapterId
         int targetChapter = Math.Clamp(book.CurrentPage - 1, 0, TotalChapters - 1);
         CurrentChapterIndex = targetChapter;
+        SavedScrollRatio = book.ScrollOffset;
 
         await LoadAnnotationsAsync();
         await RenderChapterAsync();
+    }
+
+    [ObservableProperty]
+    private double _savedScrollRatio = 0.0;
+
+    private CancellationTokenSource? _saveDebounceCts;
+
+    public void UpdateScrollPosition(double ratio)
+    {
+        SavedScrollRatio = ratio;
+        if (_currentBook != null)
+        {
+            _currentBook.ScrollOffset = ratio;
+            ScheduleProgressSave();
+        }
+    }
+
+    private void ScheduleProgressSave()
+    {
+        _saveDebounceCts?.Cancel();
+        _saveDebounceCts = new CancellationTokenSource();
+        var token = _saveDebounceCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(2000, token);
+                if (!token.IsCancellationRequested)
+                {
+                    await SaveProgressAsync();
+                }
+            }
+            catch (OperationCanceledException) { }
+        }, token);
     }
 
     [RelayCommand]
@@ -144,6 +180,8 @@ public partial class EpubReaderViewModel : ObservableObject
     {
         if (CurrentChapterIndex < TotalChapters - 1)
         {
+            SavedScrollRatio = 0.0;
+            if (_currentBook != null) _currentBook.ScrollOffset = 0.0;
             CurrentChapterIndex++;
             await RenderChapterAsync();
             await SaveProgressAsync();
@@ -155,6 +193,8 @@ public partial class EpubReaderViewModel : ObservableObject
     {
         if (CurrentChapterIndex > 0)
         {
+            SavedScrollRatio = 0.0;
+            if (_currentBook != null) _currentBook.ScrollOffset = 0.0;
             CurrentChapterIndex--;
             await RenderChapterAsync();
             await SaveProgressAsync();
@@ -168,6 +208,8 @@ public partial class EpubReaderViewModel : ObservableObject
         int index = Spine.IndexOf(item);
         if (index >= 0)
         {
+            SavedScrollRatio = 0.0;
+            if (_currentBook != null) _currentBook.ScrollOffset = 0.0;
             CurrentChapterIndex = index;
             IsTocOpen = false;
             await RenderChapterAsync();
@@ -248,7 +290,7 @@ public partial class EpubReaderViewModel : ObservableObject
         _currentBook.ReadingPosition = progress;
         _currentBook.CurrentChapterId = Spine.Count > CurrentChapterIndex ? Spine[CurrentChapterIndex].Id : null;
 
-        await _bookRepository.UpdateProgressAsync(_currentBook.Id, _currentBook.CurrentPage, _currentBook.TotalPages, progress, _currentBook.CurrentChapterId);
+        await _bookRepository.UpdateProgressAsync(_currentBook.Id, _currentBook.CurrentPage, _currentBook.TotalPages, progress, _currentBook.CurrentChapterId, _currentBook.ScrollOffset);
     }
 
     // ------- Anotaciones: resaltados, notas y citas -------

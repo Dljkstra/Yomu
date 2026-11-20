@@ -180,6 +180,9 @@ public partial class MangaReaderViewModel : ObservableObject
             : Math.Clamp(book.CurrentPage, 1, TotalPages);
         book.TotalPages = _engine.TotalPages;
 
+        ScrollOffset = book.ScrollOffset;
+        PendingRestoreScrollOffset = book.ScrollOffset > 0 ? book.ScrollOffset : null;
+
         await RenderCurrentPageAsync();
     }
 
@@ -202,6 +205,21 @@ public partial class MangaReaderViewModel : ObservableObject
 
     private int PageStep => ViewMode == ReaderViewMode.DoublePage && !IsVerticalMode ? (ShowSecondaryImage ? 2 : 1) : 1;
 
+    [ObservableProperty]
+    private double _scrollOffset = 0.0;
+
+    public double? PendingRestoreScrollOffset { get; set; }
+
+    public void UpdateScrollPosition(double verticalOffset)
+    {
+        ScrollOffset = verticalOffset;
+        if (_currentBook != null)
+        {
+            _currentBook.ScrollOffset = verticalOffset;
+            ScheduleProgressSave();
+        }
+    }
+
     [RelayCommand]
     public async Task NextPageAsync()
     {
@@ -210,6 +228,10 @@ public partial class MangaReaderViewModel : ObservableObject
         int step = PageStep;
         int target = Math.Min(CurrentPage + step, TotalPages);
         if (target == CurrentPage) return;
+
+        ScrollOffset = 0.0;
+        PendingRestoreScrollOffset = null;
+        if (_currentBook != null) _currentBook.ScrollOffset = 0.0;
 
         CurrentPage = target;
         await RenderCurrentPageAsync();
@@ -225,6 +247,10 @@ public partial class MangaReaderViewModel : ObservableObject
         int target = Math.Max(CurrentPage - step, 1);
         if (target == CurrentPage) return;
 
+        ScrollOffset = 0.0;
+        PendingRestoreScrollOffset = null;
+        if (_currentBook != null) _currentBook.ScrollOffset = 0.0;
+
         CurrentPage = target;
         await RenderCurrentPageAsync();
         ScheduleProgressSave();
@@ -236,6 +262,11 @@ public partial class MangaReaderViewModel : ObservableObject
         if (_engine == null) return;
 
         int target = Math.Clamp(page, 1, TotalPages);
+
+        ScrollOffset = 0.0;
+        PendingRestoreScrollOffset = null;
+        if (_currentBook != null) _currentBook.ScrollOffset = 0.0;
+
         CurrentPage = target;
         await RenderCurrentPageAsync();
         ScheduleProgressSave();
@@ -551,7 +582,7 @@ public partial class MangaReaderViewModel : ObservableObject
         return bitmap;
     }
 
-    private void ScheduleProgressSave()
+    public void ScheduleProgressSave()
     {
         _saveDebounceCts?.Cancel();
         var cts = new CancellationTokenSource();
@@ -589,7 +620,8 @@ public partial class MangaReaderViewModel : ObservableObject
         _currentBook.CurrentPage = CurrentPage;
         _currentBook.TotalPages = TotalPages;
         _currentBook.ReadingPosition = progress;
+        _currentBook.ScrollOffset = ScrollOffset;
 
-        await _bookRepository.UpdateProgressAsync(_currentBook.Id, CurrentPage, TotalPages, progress);
+        await _bookRepository.UpdateProgressAsync(_currentBook.Id, CurrentPage, TotalPages, progress, null, ScrollOffset);
     }
 }

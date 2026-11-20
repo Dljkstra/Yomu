@@ -61,6 +61,12 @@ public partial class Book : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsCompleted))]
     private double _readingPosition = 0.0; // 0 a 100%
 
+    /// <summary>
+    /// Desplazamiento exacto de scroll vertical donde se quedó el usuario (ratio 0.0-1.0 en EPUB, píxeles en PDF/Manga).
+    /// </summary>
+    [ObservableProperty]
+    private double _scrollOffset = 0.0;
+
     // Un total de páginas <=1 casi siempre significa "aún no medido" (p. ej. PDF/CBR
     // antes de abrirlos), nunca "leído por completo": por eso exigimos TotalPages > 1
     // para considerar completado por páginas y evitamos marcar mangas en progreso como terminados.

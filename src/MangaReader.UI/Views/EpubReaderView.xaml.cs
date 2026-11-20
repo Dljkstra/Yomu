@@ -192,6 +192,11 @@ public sealed partial class EpubReaderView : UserControl
                 string? state = root.TryGetProperty("state", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
                 UpdateTtsUi(state);
             }
+            else if (type == "scroll-progress")
+            {
+                double ratio = root.TryGetProperty("ratio", out var r) && r.ValueKind == JsonValueKind.Number ? r.GetDouble() : 0.0;
+                ViewModel.UpdateScrollPosition(ratio);
+            }
         }
         catch
         {
@@ -203,6 +208,14 @@ public sealed partial class EpubReaderView : UserControl
     {
         if (!args.IsSuccess) return;
         await ApplyAnnotationsAsync();
+
+        if (ViewModel.SavedScrollRatio > 0.001)
+        {
+            double r = ViewModel.SavedScrollRatio;
+            ViewModel.SavedScrollRatio = 0.0;
+            await Task.Delay(100);
+            await RunScript($"window.restoreScroll && window.restoreScroll({r.ToString(System.Globalization.CultureInfo.InvariantCulture)});");
+        }
     }
 
     private async void OnAnnotationsChanged()

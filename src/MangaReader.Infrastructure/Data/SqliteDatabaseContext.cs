@@ -94,6 +94,7 @@ public class SqliteDatabaseContext
                 TotalPages INTEGER NOT NULL DEFAULT 1,
                 CurrentChapterId TEXT,
                 ReadingPosition REAL NOT NULL DEFAULT 0.0,
+                ScrollOffset REAL NOT NULL DEFAULT 0.0,
                 IsFavorite INTEGER NOT NULL DEFAULT 0,
                 IsHidden INTEGER NOT NULL DEFAULT 0,
                 IsMissing INTEGER NOT NULL DEFAULT 0,
@@ -176,6 +177,15 @@ public class SqliteDatabaseContext
         {
             using var alter = connection.CreateCommand();
             alter.CommandText = "ALTER TABLE Categories ADD COLUMN CoverPath TEXT;";
+            alter.ExecuteNonQuery();
+        }
+        catch (SqliteException) { }
+
+        // Migración: añadir ScrollOffset a Books si la base de datos ya existía
+        try
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE Books ADD COLUMN ScrollOffset REAL NOT NULL DEFAULT 0.0;";
             alter.ExecuteNonQuery();
         }
         catch (SqliteException) { }

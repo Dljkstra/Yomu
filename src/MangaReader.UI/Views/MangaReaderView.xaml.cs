@@ -95,9 +95,21 @@ public sealed partial class MangaReaderView : UserControl
         switch (e.PropertyName)
         {
             case nameof(MangaReaderViewModel.PrimaryImage):
-                // Página nueva: volver al origen del lienzo y reajustar el modo vertical
+                // Restaurar scroll si se reanuda lectura, o volver al origen en página nueva
                 _suppressZoomSync = true;
-                PageScrollViewer.ChangeView(0, 0, null);
+                if (ViewModel.PendingRestoreScrollOffset.HasValue)
+                {
+                    double targetOffset = ViewModel.PendingRestoreScrollOffset.Value;
+                    ViewModel.PendingRestoreScrollOffset = null;
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        PageScrollViewer.ChangeView(null, targetOffset, null, disableAnimation: true);
+                    });
+                }
+                else
+                {
+                    PageScrollViewer.ChangeView(0, 0, null);
+                }
                 _suppressZoomSync = false;
                 UpdateVerticalImageWidth();
                 break;
@@ -151,6 +163,12 @@ public sealed partial class MangaReaderView : UserControl
             _suppressZoomSync = true;
             ViewModel.ZoomFactor = PageScrollViewer.ZoomFactor;
             _suppressZoomSync = false;
+        }
+
+        // Monitorear y registrar el scroll vertical actual para reanudación exacta
+        if (!_suppressZoomSync && Math.Abs(ViewModel.ScrollOffset - PageScrollViewer.VerticalOffset) > 5)
+        {
+            ViewModel.UpdateScrollPosition(PageScrollViewer.VerticalOffset);
         }
 
         // Webtoon: al llegar al fondo se pasa a la siguiente página automáticamente

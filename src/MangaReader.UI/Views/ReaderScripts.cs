@@ -312,6 +312,25 @@ public static class ReaderScripts
             if (m) { post({ type: 'annotate-click', id: m.getAttribute('data-ann-id') }); }
           });
 
+          var scrollDeb;
+          function onScroll() {
+            clearTimeout(scrollDeb);
+            scrollDeb = setTimeout(function () {
+              var max = (document.documentElement.scrollHeight - window.innerHeight);
+              var ratio = max > 0 ? (window.scrollY / max) : 0;
+              post({ type: 'scroll-progress', scrollY: window.scrollY, ratio: ratio });
+            }, 300);
+          }
+          window.addEventListener('scroll', onScroll, { passive: true });
+
+          window.restoreScroll = function (ratio) {
+            try {
+              var max = (document.documentElement.scrollHeight - window.innerHeight);
+              var targetY = (ratio > 0 && max > 0) ? (ratio * max) : 0;
+              window.scrollTo({ top: targetY, behavior: 'instant' });
+            } catch (e) {}
+          };
+
           var deb;
           function schedule() { clearTimeout(deb); deb = setTimeout(computeSelection, 160); }
           document.addEventListener('mouseup', schedule);

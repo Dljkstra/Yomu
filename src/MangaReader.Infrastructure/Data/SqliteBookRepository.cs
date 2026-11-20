@@ -155,13 +155,13 @@ public class SqliteBookRepository : IBookRepository
                 Id, FilePath, FileName, FileSize, DateAdded, LastRead, Format, ContentType,
                 Title, Author, Artist, Series, Volume, Chapter, Language, Publisher,
                 Genre, Description, CoverPath, Tags, CurrentPage, TotalPages, CurrentChapterId,
-                ReadingPosition, IsFavorite, IsHidden, IsMissing, CategoryId, ReadingDirection,
+                ReadingPosition, ScrollOffset, IsFavorite, IsHidden, IsMissing, CategoryId, ReadingDirection,
                 ViewMode, QuickHash
             ) VALUES (
                 @Id, @FilePath, @FileName, @FileSize, @DateAdded, @LastRead, @Format, @ContentType,
                 @Title, @Author, @Artist, @Series, @Volume, @Chapter, @Language, @Publisher,
                 @Genre, @Description, @CoverPath, @Tags, @CurrentPage, @TotalPages, @CurrentChapterId,
-                @ReadingPosition, @IsFavorite, @IsHidden, @IsMissing, @CategoryId, @ReadingDirection,
+                @ReadingPosition, @ScrollOffset, @IsFavorite, @IsHidden, @IsMissing, @CategoryId, @ReadingDirection,
                 @ViewMode, @QuickHash
             );
         ";
@@ -198,6 +198,7 @@ public class SqliteBookRepository : IBookRepository
                 TotalPages = @TotalPages,
                 CurrentChapterId = @CurrentChapterId,
                 ReadingPosition = @ReadingPosition,
+                ScrollOffset = @ScrollOffset,
                 IsFavorite = @IsFavorite,
                 IsHidden = @IsHidden,
                 IsMissing = @IsMissing,
@@ -211,7 +212,7 @@ public class SqliteBookRepository : IBookRepository
         await cmd.ExecuteNonQueryAsync();
     }
 
-    public async Task UpdateProgressAsync(string bookId, int currentPage, int totalPages, double readingPosition, string? chapterId = null)
+    public async Task UpdateProgressAsync(string bookId, int currentPage, int totalPages, double readingPosition, string? chapterId = null, double scrollOffset = 0.0)
     {
         using var connection = _context.CreateConnection();
         using var cmd = connection.CreateCommand();
@@ -220,6 +221,7 @@ public class SqliteBookRepository : IBookRepository
                 CurrentPage = @CurrentPage,
                 TotalPages = @TotalPages,
                 ReadingPosition = @ReadingPosition,
+                ScrollOffset = @ScrollOffset,
                 CurrentChapterId = @CurrentChapterId,
                 LastRead = @LastRead
             WHERE Id = @Id;
@@ -228,6 +230,7 @@ public class SqliteBookRepository : IBookRepository
         cmd.Parameters.AddWithValue("@CurrentPage", currentPage);
         cmd.Parameters.AddWithValue("@TotalPages", totalPages > 0 ? totalPages : 1);
         cmd.Parameters.AddWithValue("@ReadingPosition", readingPosition);
+        cmd.Parameters.AddWithValue("@ScrollOffset", scrollOffset);
         cmd.Parameters.AddWithValue("@CurrentChapterId", (object?)chapterId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@LastRead", DateTime.UtcNow.ToString("o"));
         await cmd.ExecuteNonQueryAsync();
@@ -351,6 +354,7 @@ public class SqliteBookRepository : IBookRepository
         cmd.Parameters.AddWithValue("@TotalPages", book.TotalPages);
         cmd.Parameters.AddWithValue("@CurrentChapterId", (object?)book.CurrentChapterId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@ReadingPosition", book.ReadingPosition);
+        cmd.Parameters.AddWithValue("@ScrollOffset", book.ScrollOffset);
         cmd.Parameters.AddWithValue("@IsFavorite", book.IsFavorite ? 1 : 0);
         cmd.Parameters.AddWithValue("@IsHidden", book.IsHidden ? 1 : 0);
         cmd.Parameters.AddWithValue("@IsMissing", book.IsMissing ? 1 : 0);
@@ -393,6 +397,7 @@ public class SqliteBookRepository : IBookRepository
             TotalPages = reader.GetInt32(reader.GetOrdinal("TotalPages")),
             CurrentChapterId = reader.IsDBNull(reader.GetOrdinal("CurrentChapterId")) ? null : reader.GetString(reader.GetOrdinal("CurrentChapterId")),
             ReadingPosition = reader.GetDouble(reader.GetOrdinal("ReadingPosition")),
+            ScrollOffset = reader.IsDBNull(reader.GetOrdinal("ScrollOffset")) ? 0.0 : reader.GetDouble(reader.GetOrdinal("ScrollOffset")),
             IsFavorite = reader.GetInt32(reader.GetOrdinal("IsFavorite")) == 1,
             IsHidden = reader.GetInt32(reader.GetOrdinal("IsHidden")) == 1,
             IsMissing = reader.GetInt32(reader.GetOrdinal("IsMissing")) == 1,

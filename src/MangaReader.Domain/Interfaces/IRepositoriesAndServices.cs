@@ -12,7 +12,7 @@ public interface IBookRepository
     Task<List<Book>> SearchAsync(string query, ContentType? contentType = null, string? categoryId = null);
     Task AddAsync(Book book);
     Task UpdateAsync(Book book);
-    Task UpdateProgressAsync(string bookId, int currentPage, int totalPages, double readingPosition, string? chapterId = null);
+    Task UpdateProgressAsync(string bookId, int currentPage, int totalPages, double readingPosition, string? chapterId = null, double scrollOffset = 0.0);
     Task SetHiddenAsync(string bookId, bool isHidden);
     Task DeleteAsync(string bookId);
     Task<bool> ExistsByPathAsync(string filePath);
