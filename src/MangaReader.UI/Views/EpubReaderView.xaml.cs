@@ -64,6 +64,7 @@ public sealed partial class EpubReaderView : UserControl
         if (BtnTtsPlay != null) ToolTipService.SetToolTip(BtnTtsPlay, isEs ? "Reproducir" : "Play");
         if (BtnTtsPause != null) ToolTipService.SetToolTip(BtnTtsPause, isEs ? "Pausar" : "Pause");
         if (BtnTtsStop != null) ToolTipService.SetToolTip(BtnTtsStop, isEs ? "Detener" : "Stop");
+        if (TtsVoiceCombo != null) TtsVoiceCombo.PlaceholderText = isEs ? "Voz: Automática (Natural)" : "Voice: Automatic (Natural)";
 
         if (NoteButton != null)
         {
@@ -191,6 +192,13 @@ public sealed partial class EpubReaderView : UserControl
             {
                 string? state = root.TryGetProperty("state", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
                 UpdateTtsUi(state);
+            }
+            else if (type == "tts-voices")
+            {
+                if (root.TryGetProperty("voices", out var vArr) && vArr.ValueKind == JsonValueKind.Array)
+                {
+                    PopulateTtsVoices(vArr);
+                }
             }
             else if (type == "scroll-progress")
             {
@@ -320,6 +328,50 @@ public sealed partial class EpubReaderView : UserControl
     {
         double speed = GetSelectedTtsSpeed();
         await RunScript($"window.__ttsRate = {speed.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
+    }
+
+    private async void OnTtsVoiceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TtsVoiceCombo?.SelectedItem is ComboBoxItem item && item.Tag is string voiceName)
+        {
+            await RunScript($"window.setTTSVoice && window.setTTSVoice({JsonSerializer.Serialize(voiceName)});");
+        }
+    }
+
+    private void PopulateTtsVoices(JsonElement vArr)
+    {
+        if (TtsVoiceCombo == null) return;
+        TtsVoiceCombo.Items.Clear();
+
+        var autoItem = new ComboBoxItem { Content = "Auto (Recomendada / Natural)", Tag = "" };
+        TtsVoiceCombo.Items.Add(autoItem);
+
+        int selectedIdx = 0;
+        int i = 1;
+        foreach (var v in vArr.EnumerateArray())
+        {
+            string name = v.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            bool isNatural = v.TryGetProperty("isNatural", out var nat) && nat.GetBoolean();
+            bool isDefault = v.TryGetProperty("isDefault", out var def) && def.GetBoolean();
+
+            if (string.IsNullOrWhiteSpace(name)) continue;
+
+            string display = name;
+            if (display.StartsWith("Microsoft ", StringComparison.OrdinalIgnoreCase))
+                display = display.Substring(10);
+
+            var item = new ComboBoxItem
+            {
+                Content = isNatural ? $"✨ {display}" : display,
+                Tag = name
+            };
+            TtsVoiceCombo.Items.Add(item);
+
+            if (isDefault) selectedIdx = i;
+            i++;
+        }
+
+        TtsVoiceCombo.SelectedIndex = selectedIdx;
     }
 
     // ------- Controles existentes -------

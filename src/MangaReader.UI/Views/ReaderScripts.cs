@@ -219,12 +219,74 @@ public static class ReaderScripts
             if (s) { s.removeAllRanges(); }
           };
 
-          // --- TTS Offline nativo ---
+          // --- TTS Offline nativo con selección inteligente de voz ---
           window.__ttsReading = false;
           window.__ttsPaused = false;
           window.__ttsIndex = 0;
           window.__ttsBlocks = [];
           window.__ttsRate = 1.0;
+          window.__ttsPreferredVoice = '';
+
+          function getBestVoice() {
+            if (!('speechSynthesis' in window)) return null;
+            var voices = window.speechSynthesis.getVoices() || [];
+            if (!voices || voices.length === 0) return null;
+
+            if (window.__ttsPreferredVoice) {
+              var found = voices.find(function (v) { return v.name === window.__ttsPreferredVoice; });
+              if (found) return found;
+            }
+
+            // Detectar idioma preferido (docLang o 'es')
+            var docLang = (document.documentElement.lang || 'es').split('-')[0].toLowerCase();
+            var matching = voices.filter(function (v) {
+              return (v.lang || '').toLowerCase().startsWith(docLang);
+            });
+            if (matching.length === 0 && docLang !== 'es') {
+              matching = voices.filter(function (v) { return (v.lang || '').toLowerCase().startsWith('es'); });
+            }
+            var list = matching.length > 0 ? matching : voices;
+
+            // Prioridad absoluta: Voces Naturales / Neuronales (Jorge Natural, Elvira Natural, etc.)
+            var natural = list.find(function (v) {
+              var n = (v.name || '').toLowerCase();
+              return n.includes('natural') || n.includes('neural') || n.includes('online');
+            });
+            if (natural) return natural;
+
+            return list[0] || null;
+          }
+
+          function notifyVoices() {
+            if (!('speechSynthesis' in window)) return;
+            var voices = window.speechSynthesis.getVoices() || [];
+            if (!voices || voices.length === 0) return;
+
+            var best = getBestVoice();
+            var payload = voices.map(function (v) {
+              var n = (v.name || '').toLowerCase();
+              return {
+                name: v.name,
+                lang: v.lang,
+                isNatural: n.includes('natural') || n.includes('neural') || n.includes('online'),
+                isDefault: best ? (best.name === v.name) : false
+              };
+            });
+            post({ type: 'tts-voices', voices: payload });
+          }
+
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = notifyVoices;
+            setTimeout(notifyVoices, 300);
+          }
+
+          window.notifyTTSVoices = function () {
+            notifyVoices();
+          };
+
+          window.setTTSVoice = function (name) {
+            window.__ttsPreferredVoice = name || '';
+          };
 
           window.startTTS = function (speed) {
             if (!('speechSynthesis' in window)) { return false; }
@@ -260,6 +322,11 @@ public static class ReaderScripts
 
             var utt = new SpeechSynthesisUtterance(text);
             utt.rate = window.__ttsRate || 1.0;
+            var voice = getBestVoice();
+            if (voice) {
+              utt.voice = voice;
+              utt.lang = voice.lang;
+            }
             utt.onend = function () {
               if (window.__ttsReading && !window.__ttsPaused) {
                 window.__ttsIndex++;
