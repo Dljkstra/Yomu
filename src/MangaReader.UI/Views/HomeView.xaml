@@ -6,6 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:MangaReader.Domain.Models"
+    xmlns:common="using:MangaReader.UI.Common"
     mc:Ignorable="d">
 
     <Grid Background="{ThemeResource AppBackgroundBrush}">
@@ -136,7 +137,8 @@
                                    Foreground="{ThemeResource AppTextSecondaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
                     </StackPanel>
 
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled"
+                                  common:MouseDragScrollHelper.EnableMouseDrag="True">
                         <StackPanel Orientation="Horizontal" Spacing="14">
                             <Border Width="184" CornerRadius="12" Background="{ThemeResource AppCardBackgroundBrush}"
                                     BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" Padding="16">
@@ -204,7 +206,8 @@
                                 Foreground="{ThemeResource AppAccentTextBrush}" Click="OnOpenMangaLibraryClicked" Padding="0" />
                     </Grid>
 
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled"
+                                  common:MouseDragScrollHelper.EnableMouseDrag="True">
                         <ItemsControl ItemsSource="{x:Bind ViewModel.ContinueReadingBooks, Mode=OneWay}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
