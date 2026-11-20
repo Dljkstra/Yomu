@@ -49,6 +49,7 @@ public static class AppServices
     public static IBookRepository BookRepository { get; } = new SqliteBookRepository(DatabaseContext);
     public static ICategoryRepository CategoryRepository { get; } = new SqliteCategoryRepository(DatabaseContext);
     public static IAnnotationRepository AnnotationRepository { get; } = new SqliteAnnotationRepository(DatabaseContext);
+    public static IBookmarkRepository BookmarkRepository { get; } = new SqliteBookmarkRepository(DatabaseContext);
     public static IPageTextRepository PageTextRepository { get; } = new SqlitePageTextRepository(DatabaseContext);
     public static IPageTextExtractor OcrExtractor { get; } = new WindowsOcrTextExtractor();
     public static PageTextIndexService PageTextIndex { get; } = new(OcrExtractor, PageTextRepository);

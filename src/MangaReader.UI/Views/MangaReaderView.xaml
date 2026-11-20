@@ -127,6 +127,64 @@
                         <TextBlock Text="{x:Bind ViewModel.AutoCropLabel, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
+                <!-- Filtros de imagen: Tinta Pura / Contraste / Modo Noche / Sepia -->
+                <Button x:Name="BtnImageFilter" ToolTipService.ToolTip="Filtro visual / Tinta pura">
+                    <FontIcon Glyph="&#xE790;" FontSize="13" />
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem Text="Normal (Sin filtro)" Click="OnFilterNormalClicked" />
+                            <MenuFlyoutItem Text="Tinta Pura (Blanquea fondo y realza tinta)" Click="OnFilterPureInkClicked" />
+                            <MenuFlyoutItem Text="Alto Contraste" Click="OnFilterHighContrastClicked" />
+                            <MenuFlyoutItem Text="Modo Noche (Invertido)" Click="OnFilterInvertedClicked" />
+                            <MenuFlyoutItem Text="Papel Cálido (Sepia)" Click="OnFilterWarmPaperClicked" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <!-- Marcador de página rápida (tecla B) -->
+                <Button x:Name="BtnBookmark" Click="OnToggleBookmarkClicked" ToolTipService.ToolTip="Marcar página (B)">
+                    <FontIcon Glyph="{x:Bind BookmarkGlyph(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}"
+                              Foreground="{x:Bind BookmarkBrush(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}"
+                              FontSize="13" />
+                </Button>
+                <!-- Lista desplegable de marcadores guardados -->
+                <Button x:Name="BtnBookmarksList" ToolTipService.ToolTip="Ver marcadores guardados">
+                    <FontIcon Glyph="&#xE728;" FontSize="13" />
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel Width="230" Spacing="8">
+                                <TextBlock Text="Marcadores de este libro" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Text="No hay marcadores aún (pulsa B para marcar)"
+                                           FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Visibility="{x:Bind BookmarkEmptyVis(ViewModel.Bookmarks.Count), Mode=OneWay}" />
+                                <ListView ItemsSource="{x:Bind ViewModel.Bookmarks, Mode=OneWay}"
+                                          MaxHeight="260"
+                                          SelectionMode="None">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="models:Bookmark">
+                                            <Grid Padding="2,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Button Click="OnGoToBookmarkClicked" Tag="{x:Bind PageNumber}"
+                                                        Background="Transparent" BorderThickness="0" HorizontalAlignment="Left" Padding="4">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{x:Bind DisplayText}" FontWeight="SemiBold" FontSize="12" />
+                                                        <TextBlock Text="{x:Bind FormattedDate}" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Grid.Column="1" Click="OnDeleteBookmarkClicked" Tag="{x:Bind Id}"
+                                                        Background="Transparent" BorderThickness="0" Padding="4">
+                                                    <FontIcon Glyph="&#xE74D;" FontSize="11" Foreground="#c04040" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <Button x:Name="BtnZoomOut" Click="OnZoomOutClicked" ToolTipService.ToolTip="Alejar (-)">
                     <FontIcon Glyph="&#xE738;" FontSize="13" />
                 </Button>

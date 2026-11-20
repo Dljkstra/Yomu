@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using MangaReader.Domain.Interfaces;
 using MangaReader.Domain.Models;
 using MangaReader.UI.Services;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Streams;
 
@@ -47,20 +48,28 @@ public partial class MangaReaderViewModel : ObservableObject
     private bool _isFullScreen = false;
 
     [ObservableProperty]
-    private BitmapImage? _primaryImage;
+    private ImageSource? _primaryImage;
 
     [ObservableProperty]
-    private BitmapImage? _secondaryImage;
+    private ImageSource? _secondaryImage;
 
     [ObservableProperty]
     private bool _showSecondaryImage = false;
 
     // Imágenes ya asignadas al orden físico izquierda/derecha según la dirección de lectura
     [ObservableProperty]
-    private BitmapImage? _leftImage;
+    private ImageSource? _leftImage;
 
     [ObservableProperty]
-    private BitmapImage? _rightImage;
+    private ImageSource? _rightImage;
+
+    [ObservableProperty]
+    private MangaImageFilter _activeFilter = MangaImageFilter.None;
+
+    public ObservableCollection<Bookmark> Bookmarks { get; } = new();
+
+    [ObservableProperty]
+    private bool _isCurrentPageBookmarked = false;
 
     [ObservableProperty]
     private double _zoomFactor = 1.0;
@@ -183,6 +192,7 @@ public partial class MangaReaderViewModel : ObservableObject
         ScrollOffset = book.ScrollOffset;
         PendingRestoreScrollOffset = book.ScrollOffset > 0 ? book.ScrollOffset : null;
 
+        await LoadBookmarksAsync();
         await RenderCurrentPageAsync();
     }
 
@@ -290,8 +300,8 @@ public partial class MangaReaderViewModel : ObservableObject
         OnPropertyChanged(nameof(ViewModeLabel));
     }
 
-    partial void OnPrimaryImageChanged(BitmapImage? value) => UpdateSideImages();
-    partial void OnSecondaryImageChanged(BitmapImage? value) => UpdateSideImages();
+    partial void OnPrimaryImageChanged(ImageSource? value) => UpdateSideImages();
+    partial void OnSecondaryImageChanged(ImageSource? value) => UpdateSideImages();
     partial void OnShowSecondaryImageChanged(bool value) => UpdateSideImages();
 
     [RelayCommand]
@@ -381,7 +391,7 @@ public partial class MangaReaderViewModel : ObservableObject
                              && CurrentPage < TotalPages;
 
             var primaryTask = LoadBitmapAsync(CurrentPage, token);
-            var secondaryTask = wantsPair ? LoadBitmapAsync(CurrentPage + 1, token) : Task.FromResult<BitmapImage?>(null);
+            var secondaryTask = wantsPair ? LoadBitmapAsync(CurrentPage + 1, token) : Task.FromResult<ImageSource?>(null);
 
             // Carga en paralelo de ambas páginas: mitad de latencia en modo doble
             await Task.WhenAll(primaryTask, secondaryTask);
@@ -400,6 +410,7 @@ public partial class MangaReaderViewModel : ObservableObject
             SecondaryImage = showPair ? secondary : null;
             ShowSecondaryImage = showPair;
             IsLoading = false;
+            UpdateIsCurrentPageBookmarked();
 
             // Precarga optimista de las páginas adyacentes en el motor
             StartPreloading();
@@ -417,10 +428,13 @@ public partial class MangaReaderViewModel : ObservableObject
         }
     }
 
-    private static bool IsSpread(BitmapImage? bitmap)
+    private static bool IsSpread(ImageSource? image)
     {
-        if (bitmap == null || bitmap.PixelHeight == 0) return false;
-        return (double)bitmap.PixelWidth / bitmap.PixelHeight >= SpreadAspectRatioThreshold;
+        if (image is BitmapImage bitmap && bitmap.PixelHeight > 0)
+        {
+            return (double)bitmap.PixelWidth / bitmap.PixelHeight >= SpreadAspectRatioThreshold;
+        }
+        return false;
     }
 
     private void StartPreloading()
@@ -562,24 +576,50 @@ public partial class MangaReaderViewModel : ObservableObject
         }
     }
 
-    private async Task<BitmapImage?> LoadBitmapAsync(int pageIndex, CancellationToken token)
+    public async Task SetImageFilterAsync(MangaImageFilter filter)
+    {
+        if (ActiveFilter == filter) return;
+        ActiveFilter = filter;
+        await RenderCurrentPageAsync();
+    }
+
+    public async Task LoadBookmarksAsync()
+    {
+        if (_currentBook == null) return;
+        var list = await AppServices.BookmarkRepository.GetForBookAsync(_currentBook.Id);
+        Bookmarks.Clear();
+        foreach (var b in list) Bookmarks.Add(b);
+        UpdateIsCurrentPageBookmarked();
+    }
+
+    public void UpdateIsCurrentPageBookmarked()
+    {
+        IsCurrentPageBookmarked = Bookmarks.Any(b => b.PageNumber == CurrentPage);
+    }
+
+    [RelayCommand]
+    public async Task ToggleBookmarkAsync()
+    {
+        if (_currentBook == null) return;
+        await AppServices.BookmarkRepository.ToggleBookmarkAsync(_currentBook.Id, CurrentPage);
+        await LoadBookmarksAsync();
+    }
+
+    [RelayCommand]
+    public async Task DeleteBookmarkAsync(Bookmark? bm)
+    {
+        if (bm == null) return;
+        await AppServices.BookmarkRepository.DeleteAsync(bm.Id);
+        await LoadBookmarksAsync();
+    }
+
+    private async Task<ImageSource?> LoadBitmapAsync(int pageIndex, CancellationToken token)
     {
         if (_engine == null) return null;
         var bytes = await _engine.GetPageBytesAsync(pageIndex, token);
         if (bytes == null || bytes.Length == 0) return null;
 
-        var bitmap = new BitmapImage();
-        using var stream = new InMemoryRandomAccessStream();
-        using (var writer = new DataWriter(stream))
-        {
-            writer.WriteBytes(bytes);
-            await writer.StoreAsync();
-            await writer.FlushAsync();
-            writer.DetachStream();
-        }
-        stream.Seek(0);
-        await bitmap.SetSourceAsync(stream);
-        return bitmap;
+        return await Services.MangaImageFilterService.ProcessImageAsync(bytes, ActiveFilter, token);
     }
 
     public void ScheduleProgressSave()

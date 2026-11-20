@@ -79,6 +79,19 @@ public sealed partial class MangaReaderView : UserControl
 
     private bool Not(bool value) => !value;
 
+    private string BookmarkGlyph(bool isBookmarked) => isBookmarked ? "\uE77B" : "\uE8A4";
+
+    private Microsoft.UI.Xaml.Media.Brush BookmarkBrush(bool isBookmarked)
+    {
+        if (isBookmarked)
+            return new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 185, 0));
+        return Application.Current.Resources.TryGetValue("AppTextPrimaryBrush", out var b) && b is Microsoft.UI.Xaml.Media.Brush brush
+            ? brush
+            : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White);
+    }
+
+    private Visibility BookmarkEmptyVis(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
     private void SetupHudTimer()
     {
         _hudTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -88,6 +101,12 @@ public sealed partial class MangaReaderView : UserControl
             SetCursorVisible(false);
             _hudTimer.Stop();
         };
+    }
+
+    private void RestartHudTimer()
+    {
+        _hudTimer?.Stop();
+        _hudTimer?.Start();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -212,10 +231,12 @@ public sealed partial class MangaReaderView : UserControl
 
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        ViewModel.IsHudVisible = true;
+        if (ViewModel.IsFullScreen && !ViewModel.IsHudVisible)
+        {
+            ViewModel.IsHudVisible = true;
+        }
         SetCursorVisible(true);
-        _hudTimer?.Stop();
-        _hudTimer?.Start();
+        RestartHudTimer();
     }
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
@@ -271,9 +292,21 @@ public sealed partial class MangaReaderView : UserControl
                 e.Handled = true;
                 break;
 
+            case VirtualKey.B:
+                _ = ViewModel.ToggleBookmarkAsync();
+                e.Handled = true;
+                break;
+
             case VirtualKey.GamepadB:
             case VirtualKey.Escape:
-                _ = ViewModel.CloseAsync();
+                if (ViewModel.IsFullScreen)
+                {
+                    ViewModel.ToggleFullScreen();
+                }
+                else
+                {
+                    _ = ViewModel.CloseAsync();
+                }
                 e.Handled = true;
                 break;
 
@@ -427,108 +460,49 @@ public sealed partial class MangaReaderView : UserControl
         }
     }
 
+    private void OnToggleBookmarkClicked(object sender, RoutedEventArgs e) => _ = ViewModel.ToggleBookmarkAsync();
+
+    private void OnGoToBookmarkClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is int page)
+        {
+            _ = ViewModel.GoToPageAsync(page);
+        }
+    }
+
+    private void OnDeleteBookmarkClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string bookmarkId)
+        {
+            var bm = ViewModel.Bookmarks.FirstOrDefault(b => b.Id == bookmarkId);
+            if (bm != null)
+            {
+                _ = ViewModel.DeleteBookmarkAsync(bm);
+            }
+        }
+    }
+
+    private void OnFilterNormalClicked(object sender, RoutedEventArgs e) => _ = ViewModel.SetImageFilterAsync(MangaImageFilter.None);
+    private void OnFilterPureInkClicked(object sender, RoutedEventArgs e) => _ = ViewModel.SetImageFilterAsync(MangaImageFilter.PureInk);
+    private void OnFilterHighContrastClicked(object sender, RoutedEventArgs e) => _ = ViewModel.SetImageFilterAsync(MangaImageFilter.HighContrast);
+    private void OnFilterInvertedClicked(object sender, RoutedEventArgs e) => _ = ViewModel.SetImageFilterAsync(MangaImageFilter.Inverted);
+    private void OnFilterWarmPaperClicked(object sender, RoutedEventArgs e) => _ = ViewModel.SetImageFilterAsync(MangaImageFilter.WarmPaper);
+
     private void ApplyFullScreen(bool isFullScreen)
     {
-        // La proyección OverlappedPresenter de este SDK no expone IsFullScreen:
-        // se aplica el pantalla completa real directamente sobre la ventana Win32.
         try
         {
-            var hwnd = MainWindow.Instance?.WindowHandle ?? IntPtr.Zero;
-            if (hwnd == IntPtr.Zero) return;
-
+            MainWindow.Instance?.SetFullScreen(isFullScreen);
             if (isFullScreen)
             {
-                if (_isWin32FullScreen) return;
-
-                _savedStyle = GetWindowLong(hwnd, GWL_STYLE);
-                GetWindowRect(hwnd, out _savedRect);
-
-                int newStyle = _savedStyle & ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZE | WS_MAXIMIZE | WS_SYSMENU) | WS_POPUP;
-                SetWindowLong(hwnd, GWL_STYLE, newStyle);
-
-                IntPtr monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-                if (GetMonitorInfo(monitor, ref info))
-                {
-                    var r = info.rcMonitor;
-                    SetWindowPos(hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top,
-                        SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOACTIVATE);
-                }
-
-                _isWin32FullScreen = true;
+                RestartHudTimer();
             }
             else
             {
-                if (!_isWin32FullScreen) return;
-
-                SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
-                SetWindowPos(hwnd, IntPtr.Zero, _savedRect.Left, _savedRect.Top,
-                    _savedRect.Right - _savedRect.Left, _savedRect.Bottom - _savedRect.Top,
-                    SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOACTIVATE);
-
-                _isWin32FullScreen = false;
+                ViewModel.IsHudVisible = true;
+                SetCursorVisible(true);
             }
         }
-        catch
-        {
-            // La ventana puede estar cerrándose
-        }
+        catch { }
     }
-
-    #region Win32 pantalla completa
-
-    private const int GWL_STYLE = -16;
-    private const int WS_POPUP = unchecked((int)0x80000000);
-    private const int WS_CAPTION = 0x00C00000;
-    private const int WS_THICKFRAME = 0x00040000;
-    private const int WS_MINIMIZE = 0x20000000;
-    private const int WS_MAXIMIZE = 0x01000000;
-    private const int WS_SYSMENU = 0x00080000;
-    private const uint SWP_FRAMECHANGED = 0x0020;
-    private const uint SWP_SHOWWINDOW = 0x0040;
-    private const uint SWP_NOZORDER = 0x0004;
-    private const uint SWP_NOACTIVATE = 0x0010;
-    private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
-
-    private bool _isWin32FullScreen;
-    private int _savedStyle;
-    private RECT _savedRect;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MONITORINFO
-    {
-        public int cbSize;
-        public RECT rcMonitor;
-        public RECT rcWork;
-        public uint dwFlags;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-
-    [DllImport("user32.dll")]
-    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
-
-    #endregion
 }

@@ -148,6 +148,18 @@ public class SqliteDatabaseContext
             CREATE INDEX IF NOT EXISTS IX_Annotations_Book ON Annotations(BookId);
             CREATE INDEX IF NOT EXISTS IX_Annotations_BookChap ON Annotations(BookId, ChapterId);
 
+            CREATE TABLE IF NOT EXISTS Bookmarks (
+                Id TEXT PRIMARY KEY,
+                BookId TEXT NOT NULL,
+                PageNumber INTEGER NOT NULL,
+                Note TEXT,
+                CreatedAt TEXT NOT NULL,
+                FOREIGN KEY (BookId) REFERENCES Books(Id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS IX_Bookmarks_BookId ON Bookmarks(BookId);
+            CREATE INDEX IF NOT EXISTS IX_Bookmarks_BookPage ON Bookmarks(BookId, PageNumber);
+
             CREATE TABLE IF NOT EXISTS PageText (
                 BookId    TEXT NOT NULL,
                 PageIndex INTEGER NOT NULL,
@@ -189,6 +201,41 @@ public class SqliteDatabaseContext
             alter.ExecuteNonQuery();
         }
         catch (SqliteException) { }
+
+        // Sanación retroactiva: limpiar etiquetas HTML residuales (<p>, <div>, etc.) en libros ya registrados
+        try
+        {
+            using var healCmd = connection.CreateCommand();
+            healCmd.CommandText = "SELECT Id, Description FROM Books WHERE Description LIKE '%<%' OR Description LIKE '%&lt;%';";
+            using var rdr = healCmd.ExecuteReader();
+            var toHeal = new List<(string Id, string Cleaned)>();
+            while (rdr.Read())
+            {
+                var id = rdr.GetString(0);
+                var raw = rdr.GetString(1);
+                var cleaned = Domain.Common.SynopsisSanitizer.Clean(raw);
+                if (cleaned != raw)
+                {
+                    toHeal.Add((id, cleaned ?? string.Empty));
+                }
+            }
+            rdr.Close();
+
+            if (toHeal.Count > 0)
+            {
+                using var updateCmd = connection.CreateCommand();
+                updateCmd.CommandText = "UPDATE Books SET Description = @desc WHERE Id = @id;";
+                var pDesc = updateCmd.Parameters.Add("@desc", SqliteType.Text);
+                var pId = updateCmd.Parameters.Add("@id", SqliteType.Text);
+                foreach (var (bookId, cleanDesc) in toHeal)
+                {
+                    pDesc.Value = cleanDesc;
+                    pId.Value = bookId;
+                    updateCmd.ExecuteNonQuery();
+                }
+            }
+        }
+        catch { }
 
         // FTS5 se crea aparte: si el proveedor SQLite no lo trae compilado, la app
         // debe seguir funcionando (el repositorio caerá a búsqueda LIKE).

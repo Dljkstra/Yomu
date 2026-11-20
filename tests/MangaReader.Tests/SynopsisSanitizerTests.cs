@@ -39,6 +39,22 @@ public class SynopsisSanitizerTests
     }
 
     [Fact]
+    public void Clean_RemovesEntityEncodedPTags_FromEpubDescriptions()
+    {
+        string raw = "&lt;p&gt;Max Brooks ha dedicado varios años a recorrer el mundo en busca de todos los testimonios&lt;/p&gt;";
+        string? cleaned = SynopsisSanitizer.Clean(raw);
+        Assert.Equal("Max Brooks ha dedicado varios años a recorrer el mundo en busca de todos los testimonios", cleaned);
+    }
+
+    [Fact]
+    public void Clean_RemovesUnclosedPTags_FromEpubDescriptions()
+    {
+        string raw = "<p>Max Brooks ha dedicado varios años a recorrer el mundo...";
+        string? cleaned = SynopsisSanitizer.Clean(raw);
+        Assert.Equal("Max Brooks ha dedicado varios años a recorrer el mundo...", cleaned);
+    }
+
+    [Fact]
     public void Clean_ReturnsNullForBlank()
     {
         Assert.Null(SynopsisSanitizer.Clean("   "));

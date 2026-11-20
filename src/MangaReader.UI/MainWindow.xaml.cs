@@ -53,6 +53,27 @@ public sealed partial class MainWindow : Window
         RootFrame.Navigate(typeof(MainPage), startupFilePath);
     }
 
+    public bool IsFullScreen => AppWindow?.Presenter?.Kind == AppWindowPresenterKind.FullScreen;
+
+    public void ToggleFullScreen()
+    {
+        if (AppWindow == null) return;
+        if (AppWindow.Presenter?.Kind == AppWindowPresenterKind.FullScreen)
+        {
+            AppWindow.SetPresenter(AppWindowPresenterKind.Default);
+        }
+        else
+        {
+            AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        }
+    }
+
+    public void SetFullScreen(bool fullScreen)
+    {
+        if (AppWindow == null) return;
+        AppWindow.SetPresenter(fullScreen ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Default);
+    }
+
     private void UpdateTitle()
     {
         string t = Services.AppServices.Loc.IsSpanish ? "Yomu - Lector de Manga y Libros" : "Yomu - Manga & Book Reader";

@@ -369,10 +369,20 @@ public sealed partial class EpubReaderView : UserControl
         _ = ViewModel.CloseAsync();
     }
 
+    private void OnFullScreenClicked(object sender, RoutedEventArgs e)
+    {
+        MainWindow.Instance?.ToggleFullScreen();
+    }
+
     private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
     {
         switch (e.Key)
         {
+            case Windows.System.VirtualKey.F11:
+                MainWindow.Instance?.ToggleFullScreen();
+                e.Handled = true;
+                break;
+
             case Windows.System.VirtualKey.Right:
             case Windows.System.VirtualKey.PageDown:
             case Windows.System.VirtualKey.Space:
@@ -392,7 +402,14 @@ public sealed partial class EpubReaderView : UserControl
 
             case Windows.System.VirtualKey.Escape:
             case Windows.System.VirtualKey.GamepadB:
-                _ = ViewModel.CloseAsync();
+                if (MainWindow.Instance?.IsFullScreen == true)
+                {
+                    MainWindow.Instance.ToggleFullScreen();
+                }
+                else
+                {
+                    _ = ViewModel.CloseAsync();
+                }
                 e.Handled = true;
                 break;
         }

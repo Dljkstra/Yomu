@@ -66,3 +66,12 @@ public enum AppLanguage
     Spanish = 1,
     English = 2
 }
+
+public enum MangaImageFilter
+{
+    None = 0,
+    PureInk = 1,       // Tinta Pura: blanquea fondos grisáceos y oscurece la tinta negra
+    HighContrast = 2,  // Alto Contraste: realza contornos y sombras
+    Inverted = 3,      // Modo Noche / Invertido: fondo oscuro para leer en la noche
+    WarmPaper = 4      // Papel Cálido / Sepia: descanso visual suave
+}

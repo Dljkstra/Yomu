@@ -18,24 +18,23 @@ public static class SynopsisSanitizer
     private static readonly Regex InlineSpaces = new(@"[ \t]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex BlankLines = new(@"(\s*\n\s*){2,}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    /// <summary>Reduces a possibly-Markdown synopsis to clean prose. Returns null if nothing is left.</summary>
+    /// <summary>Reduces a possibly-Markdown or HTML synopsis to clean prose. Returns null if nothing is left.</summary>
     public static string? Clean(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
         var s = raw;
 
-        // 1. Strip loose HTML tags
-        s = HtmlTag.Replace(s, " ");
-
-        // 2. Decode HTML entities (&nbsp;, &quot;, &#39;, &aacute;, etc.)
+        // 1. Decode HTML entities first so encoded tags (&lt;p&gt;, &lt;div&gt;) become real tags
         s = System.Net.WebUtility.HtmlDecode(s);
+
+        // 2. Strip HTML tags (both original <p> and decoded &lt;p&gt;)
+        s = HtmlTag.Replace(s, " ");
 
         // 3. Links [text](url) -> text; images ![alt](url) -> ""
         s = ImageLink.Replace(s, " ");
         s = TextLink.Replace(s, "$1");
 
-        // 4. Horizontal rules on their own line (___, ---, ***) — done before
-        //    emphasis mangling so "___" is not reduced to a stray "_".
+        // 4. Horizontal rules on their own line (___, ---, ***)
         s = HorizontalRule.Replace(s, " ");
         s = s.Replace("___", string.Empty);
 
@@ -43,9 +42,10 @@ public static class SynopsisSanitizer
         s = s.Replace("**", "").Replace("__", "");
         s = Heading.Replace(s, "");
 
-        // 6. Common HTML entities fallbacks
+        // 6. Secondary pass for residual or multi-escaped entities and any remaining tags
         s = s.Replace("&lt;", "<").Replace("&gt;", ">").Replace("&amp;", "&")
              .Replace("&quot;", "\"").Replace("&#039;", "'").Replace("&rsquo;", "'").Replace("&nbsp;", " ");
+        s = HtmlTag.Replace(s, " ");
 
         // 7. Collapse spaces and repeated line breaks
         s = InlineSpaces.Replace(s, " ");

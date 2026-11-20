@@ -143,6 +143,11 @@
                 <Button Click="OnIncreaseFontSizeClicked" ToolTipService.ToolTip="Aumentar fuente">
                     <TextBlock Text="A+" FontWeight="Bold" />
                 </Button>
+
+                <!-- Modo Zen / Pantalla completa -->
+                <Button x:Name="BtnFullScreen" Click="OnFullScreenClicked" ToolTipService.ToolTip="Modo Zen / Pantalla completa (F11)">
+                    <FontIcon Glyph="&#xE740;" FontSize="13" />
+                </Button>
             </StackPanel>
         </Grid>
 

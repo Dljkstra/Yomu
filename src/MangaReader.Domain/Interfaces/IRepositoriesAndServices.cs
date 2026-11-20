@@ -33,6 +33,15 @@ public interface IAnnotationRepository
     Task<List<Annotation>> GetForChapterAsync(string bookId, string chapterId);
 }
 
+public interface IBookmarkRepository
+{
+    Task AddAsync(Bookmark bookmark);
+    Task DeleteAsync(string id);
+    Task<List<Bookmark>> GetForBookAsync(string bookId);
+    Task<bool> IsBookmarkedAsync(string bookId, int pageNumber);
+    Task<bool> ToggleBookmarkAsync(string bookId, int pageNumber, string? note = null);
+}
+
 public interface ICategoryRepository
 {
     Task<List<Category>> GetAllAsync(ContentType? targetType = null);
