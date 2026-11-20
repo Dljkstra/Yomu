@@ -105,4 +105,32 @@ public class SqliteBookmarkRepository : IBookmarkRepository
             return true; // Añadido
         }
     }
+
+    public async Task AddOrUpdateAsync(string bookId, int pageNumber, string? note = null)
+    {
+        using var connection = _context.CreateConnection();
+        using var checkCmd = connection.CreateCommand();
+        checkCmd.CommandText = "SELECT Id FROM Bookmarks WHERE BookId = @BookId AND PageNumber = @PageNumber LIMIT 1;";
+        checkCmd.Parameters.AddWithValue("@BookId", bookId);
+        checkCmd.Parameters.AddWithValue("@PageNumber", pageNumber);
+        var existingId = (string?)await checkCmd.ExecuteScalarAsync();
+
+        if (existingId != null)
+        {
+            using var updCmd = connection.CreateCommand();
+            updCmd.CommandText = "UPDATE Bookmarks SET Note = @Note WHERE Id = @Id;";
+            updCmd.Parameters.AddWithValue("@Note", (object?)note ?? DBNull.Value);
+            updCmd.Parameters.AddWithValue("@Id", existingId);
+            await updCmd.ExecuteNonQueryAsync();
+        }
+        else
+        {
+            await AddAsync(new Bookmark
+            {
+                BookId = bookId,
+                PageNumber = pageNumber,
+                Note = note
+            });
+        }
+    }
 }

@@ -82,6 +82,24 @@ public class BookmarkRepositoryTests : IDisposable
         Assert.Empty(remaining);
     }
 
+    [Fact]
+    public async Task AddOrUpdate_CreatesAndUpdatesNote()
+    {
+        await SeedBookAsync("book-1");
+
+        await _repo.AddOrUpdateAsync("book-1", 7, "Nota Inicial");
+        var list1 = await _repo.GetForBookAsync("book-1");
+        Assert.Single(list1);
+        Assert.Equal("Nota Inicial", list1[0].Note);
+        Assert.Equal("Pág. 7 — Nota Inicial", list1[0].DisplayText);
+
+        await _repo.AddOrUpdateAsync("book-1", 7, "Nota Modificada");
+        var list2 = await _repo.GetForBookAsync("book-1");
+        Assert.Single(list2);
+        Assert.Equal("Nota Modificada", list2[0].Note);
+        Assert.Equal("Pág. 7 — Nota Modificada", list2[0].DisplayText);
+    }
+
     public void Dispose()
     {
         try

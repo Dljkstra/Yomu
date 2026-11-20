@@ -153,11 +153,36 @@
                     </Button.Flyout>
                 </Button>
                 <!-- Marcador de página rápida (tecla B) -->
-                <Button x:Name="BtnBookmark" Click="OnToggleBookmarkClicked"
+                <Button x:Name="BtnBookmark"
                         ToolTipService.ToolTip="{x:Bind BookmarkToolTip(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}">
                     <FontIcon Glyph="{x:Bind BookmarkGlyph(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}"
                               Foreground="{x:Bind BookmarkBrush(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}"
                               FontSize="13" />
+                    <Button.Flyout>
+                        <Flyout x:Name="BookmarkFlyout" Opened="OnBookmarkFlyoutOpened">
+                            <StackPanel Width="230" Spacing="10">
+                                <TextBlock x:Name="BookmarkFlyoutHeader" Text="Marcador de página" FontWeight="SemiBold" FontSize="13" />
+                                <TextBox x:Name="BookmarkNoteBox" PlaceholderText="Nota opcional (ej: Pelea épica)"
+                                         MaxLength="60" FontSize="12" KeyDown="OnBookmarkNoteBoxKeyDown" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnSaveBookmark" Content="Guardar marcador"
+                                            Click="OnSaveBookmarkClicked"
+                                            Style="{StaticResource AccentButtonStyle}"
+                                            HorizontalAlignment="Stretch" />
+                                    <Button Grid.Column="1" x:Name="BtnRemoveBookmark"
+                                            Visibility="{x:Bind Vis(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}"
+                                            Click="OnRemoveBookmarkClicked"
+                                            ToolTipService.ToolTip="Eliminar marcador">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="11" Foreground="#c04040" />
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
                 </Button>
                 <!-- Lista desplegable de marcadores guardados -->
                 <Button x:Name="BtnBookmarksList" ToolTipService.ToolTip="Marcadores guardados">

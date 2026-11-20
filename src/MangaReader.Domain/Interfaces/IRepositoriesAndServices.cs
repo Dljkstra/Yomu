@@ -40,6 +40,7 @@ public interface IBookmarkRepository
     Task<List<Bookmark>> GetForBookAsync(string bookId);
     Task<bool> IsBookmarkedAsync(string bookId, int pageNumber);
     Task<bool> ToggleBookmarkAsync(string bookId, int pageNumber, string? note = null);
+    Task AddOrUpdateAsync(string bookId, int pageNumber, string? note = null);
 }
 
 public interface ICategoryRepository

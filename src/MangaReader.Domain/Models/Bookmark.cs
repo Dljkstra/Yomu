@@ -11,6 +11,6 @@ public class Bookmark
     public string? Note { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    public string DisplayText => $"Página {PageNumber}";
+    public string DisplayText => string.IsNullOrWhiteSpace(Note) ? $"Página {PageNumber}" : $"Pág. {PageNumber} — {Note}";
     public string FormattedDate => CreatedAt.ToLocalTime().ToString("g");
 }

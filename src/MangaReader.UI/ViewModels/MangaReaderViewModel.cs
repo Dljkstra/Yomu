@@ -591,6 +591,28 @@ public partial class MangaReaderViewModel : ObservableObject
         await LoadBookmarksAsync();
     }
 
+    public async Task SaveBookmarkAsync(int pageNumber, string? note)
+    {
+        if (_currentBook == null) return;
+        await AppServices.BookmarkRepository.AddOrUpdateAsync(_currentBook.Id, pageNumber, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
+        await LoadBookmarksAsync();
+    }
+
+    public async Task RemoveBookmarkAsync(int pageNumber)
+    {
+        if (_currentBook == null) return;
+        var bm = Bookmarks.FirstOrDefault(b => b.PageNumber == pageNumber);
+        if (bm != null)
+        {
+            await DeleteBookmarkAsync(bm);
+        }
+    }
+
+    public string? GetCurrentPageBookmarkNote()
+    {
+        return Bookmarks.FirstOrDefault(b => b.PageNumber == CurrentPage)?.Note;
+    }
+
     [RelayCommand]
     public async Task DeleteBookmarkAsync(Bookmark? bm)
     {

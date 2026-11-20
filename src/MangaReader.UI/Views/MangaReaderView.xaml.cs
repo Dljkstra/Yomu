@@ -306,7 +306,7 @@ public sealed partial class MangaReaderView : UserControl
                 break;
 
             case VirtualKey.B:
-                _ = ViewModel.ToggleBookmarkAsync();
+                BookmarkFlyout.ShowAt(BtnBookmark);
                 e.Handled = true;
                 break;
 
@@ -471,6 +471,35 @@ public sealed partial class MangaReaderView : UserControl
             _ = ViewModel.GoToHitCommand.ExecuteAsync(hit);
             ViewModel.IsSearchOpen = false;
         }
+    }
+
+    private void OnBookmarkFlyoutOpened(object? sender, object e)
+    {
+        BookmarkFlyoutHeader.Text = $"Marcar página {ViewModel.CurrentPage}";
+        BookmarkNoteBox.Text = ViewModel.GetCurrentPageBookmarkNote() ?? string.Empty;
+        BookmarkNoteBox.SelectAll();
+        BookmarkNoteBox.Focus(FocusState.Programmatic);
+    }
+
+    private void OnBookmarkNoteBoxKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            OnSaveBookmarkClicked(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private async void OnSaveBookmarkClicked(object sender, RoutedEventArgs e)
+    {
+        BookmarkFlyout.Hide();
+        await ViewModel.SaveBookmarkAsync(ViewModel.CurrentPage, BookmarkNoteBox.Text);
+    }
+
+    private async void OnRemoveBookmarkClicked(object sender, RoutedEventArgs e)
+    {
+        BookmarkFlyout.Hide();
+        await ViewModel.RemoveBookmarkAsync(ViewModel.CurrentPage);
     }
 
     private void OnToggleBookmarkClicked(object sender, RoutedEventArgs e) => _ = ViewModel.ToggleBookmarkAsync();
