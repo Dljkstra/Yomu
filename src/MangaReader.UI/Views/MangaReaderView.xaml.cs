@@ -82,7 +82,9 @@ public sealed partial class MangaReaderView : UserControl
     private VerticalAlignment VerticalHostAlignment(bool isVertical)
         => isVertical ? VerticalAlignment.Top : VerticalAlignment.Center;
 
-    private string BookmarkGlyph(bool isBookmarked) => isBookmarked ? "\uE77B" : "\uE8A4";
+    private string BookmarkGlyph(bool isBookmarked) => isBookmarked ? "\uE8A5" : "\uE8A4";
+
+    private string BookmarkToolTip(bool isBookmarked) => isBookmarked ? "Página marcada (B) - Clic para desmarcar" : "Marcar página (B)";
 
     private Microsoft.UI.Xaml.Media.Brush BookmarkBrush(bool isBookmarked)
     {
@@ -223,8 +225,11 @@ public sealed partial class MangaReaderView : UserControl
         }
     }
 
+    private bool _cursorVisible = true;
     private void SetCursorVisible(bool visible)
     {
+        if (_cursorVisible == visible) return;
+        _cursorVisible = visible;
         try
         {
             // Custom (id 0) es el cursor "invisible" estándar de WinUI

@@ -153,14 +153,15 @@
                     </Button.Flyout>
                 </Button>
                 <!-- Marcador de página rápida (tecla B) -->
-                <Button x:Name="BtnBookmark" Click="OnToggleBookmarkClicked" ToolTipService.ToolTip="Marcar página (B)">
+                <Button x:Name="BtnBookmark" Click="OnToggleBookmarkClicked"
+                        ToolTipService.ToolTip="{x:Bind BookmarkToolTip(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}">
                     <FontIcon Glyph="{x:Bind BookmarkGlyph(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}"
                               Foreground="{x:Bind BookmarkBrush(ViewModel.IsCurrentPageBookmarked), Mode=OneWay}"
                               FontSize="13" />
                 </Button>
                 <!-- Lista desplegable de marcadores guardados -->
-                <Button x:Name="BtnBookmarksList" ToolTipService.ToolTip="Ver marcadores guardados">
-                    <FontIcon Glyph="&#xE728;" FontSize="13" />
+                <Button x:Name="BtnBookmarksList" ToolTipService.ToolTip="Marcadores guardados">
+                    <FontIcon Glyph="&#xE81C;" FontSize="13" />
                     <Button.Flyout>
                         <Flyout>
                             <StackPanel Width="230" Spacing="8">
