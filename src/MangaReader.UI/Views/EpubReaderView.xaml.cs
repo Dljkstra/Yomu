@@ -18,11 +18,8 @@ public sealed partial class EpubReaderView : UserControl
     public EpubReaderViewModel ViewModel { get; }
     private bool _isWebViewReady = false;
     private string? _pendingHtml;
-    private Windows.Media.Playback.MediaPlayer? _neuralPlayer;
-    private Windows.Media.Playback.MediaPlayer? _standbyPlayer;
+    private Services.PcmAudioPlayer? _pcmPlayer;
     private CancellationTokenSource? _neuralTtsCts;
-    private TaskCompletionSource<bool>? _neuralPlaybackTcs;
-    private TaskCompletionSource<bool>? _standbyPlaybackTcs;
     private bool _neuralPaused;
 
     public EpubReaderView()
@@ -330,10 +327,10 @@ public sealed partial class EpubReaderView : UserControl
 
     private async void OnTtsPlayClicked(object sender, RoutedEventArgs e)
     {
-        if (_neuralPaused && _neuralPlayer != null)
+        if (_neuralPaused && _pcmPlayer != null)
         {
             _neuralPaused = false;
-            _neuralPlayer.Play();
+            _pcmPlayer.Resume();
             UpdateTtsUi("speaking");
             return;
         }
@@ -351,10 +348,10 @@ public sealed partial class EpubReaderView : UserControl
 
     private async void OnTtsPauseClicked(object sender, RoutedEventArgs e)
     {
-        if (_neuralPlayer != null && _neuralTtsCts != null && !_neuralPaused)
+        if (_pcmPlayer != null && _neuralTtsCts != null && !_neuralPaused)
         {
             _neuralPaused = true;
-            _neuralPlayer.Pause();
+            _pcmPlayer.Pause();
             UpdateTtsUi("paused");
             return;
         }
@@ -372,14 +369,6 @@ public sealed partial class EpubReaderView : UserControl
     private async void OnTtsSpeedChanged(object sender, SelectionChangedEventArgs e)
     {
         double speed = GetSelectedTtsSpeed();
-        if (_neuralPlayer != null)
-        {
-            try { _neuralPlayer.PlaybackSession.PlaybackRate = speed; } catch { }
-        }
-        if (_standbyPlayer != null)
-        {
-            try { _standbyPlayer.PlaybackSession.PlaybackRate = speed; } catch { }
-        }
         await RunScript($"window.__ttsRate = {speed.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
     }
 
@@ -408,21 +397,7 @@ public sealed partial class EpubReaderView : UserControl
         _neuralTtsCts?.Cancel();
         _neuralTtsCts?.Dispose();
         _neuralTtsCts = null;
-        _neuralPlaybackTcs?.TrySetResult(false);
-        _neuralPlaybackTcs = null;
-        _standbyPlaybackTcs?.TrySetResult(false);
-        _standbyPlaybackTcs = null;
-
-        foreach (var p in new[] { _neuralPlayer, _standbyPlayer })
-        {
-            if (p == null) continue;
-            try
-            {
-                p.Pause();
-                p.Source = null;
-            }
-            catch { }
-        }
+        _pcmPlayer?.Stop();
 
         _ = RunScript("window.clearTTSHighlight && window.clearTTSHighlight();");
     }
@@ -490,13 +465,13 @@ public sealed partial class EpubReaderView : UserControl
 
             if (sentences.Count == 0 || token.IsCancellationRequested) return;
 
-            EnsureNeuralPlayer();
+            _pcmPlayer ??= new Services.PcmAudioPlayer();
             if (TtsStatusText != null)
                 TtsStatusText.Text = isEs ? "Preparando..." : "Preparing...";
 
-            // Productor en segundo plano con buffer acotado (hasta 8 oraciones por adelantado)
-            var channel = System.Threading.Channels.Channel.CreateBounded<(int BlockIndex, byte[] Wav)>(
-                new System.Threading.Channels.BoundedChannelOptions(8)
+            // Productor en segundo plano con buffer acotado (hasta 10 oraciones por adelantado)
+            var channel = System.Threading.Channels.Channel.CreateBounded<(int BlockIndex, byte[] Pcm, int SampleRate)>(
+                new System.Threading.Channels.BoundedChannelOptions(10)
                 {
                     SingleWriter = true,
                     SingleReader = true,
@@ -511,14 +486,15 @@ public sealed partial class EpubReaderView : UserControl
                     {
                         if (token.IsCancellationRequested) break;
                         bool isParagraphBreak = idx + 1 < sentences.Count && sentences[idx + 1].BlockIndex != sentences[idx].BlockIndex;
-                        int trailingMs = isParagraphBreak ? 480 : 260;
+                        int trailingMs = isParagraphBreak ? 460 : 250;
+                        float curSpeed = (float)speed;
 
-                        byte[]? wav = await Services.AppServices.NeuralTts.SynthesizeWavAsync(
-                            voiceId, sentences[idx].Text, 1.0f, trailingMs, token);
+                        var res = await Services.AppServices.NeuralTts.SynthesizePcm16Async(
+                            voiceId, sentences[idx].Text, curSpeed, trailingMs, token);
 
-                        if (wav != null && wav.Length > 0)
+                        if (res.HasValue && res.Value.PcmBytes.Length > 0)
                         {
-                            await channel.Writer.WriteAsync((sentences[idx].BlockIndex, wav), token);
+                            await channel.Writer.WriteAsync((sentences[idx].BlockIndex, res.Value.PcmBytes, res.Value.SampleRate), token);
                         }
                     }
                 }
@@ -529,90 +505,55 @@ public sealed partial class EpubReaderView : UserControl
                 }
             }, token);
 
-            // Pre-llenar hasta 2 elementos iniciales (o lo que haya si son muy cortos como título + subtítulo)
-            // para que nunca se agote el buffer tras encabezados cortos ("4", "Blake")
-            var initialItems = new List<(int BlockIndex, byte[] Wav)>();
-            int initialChars = 0;
-            while (initialItems.Count < 3 && initialChars < 80 && await channel.Reader.WaitToReadAsync(token))
-            {
-                if (channel.Reader.TryRead(out var item))
-                {
-                    initialItems.Add(item);
-                    initialChars += Math.Max(15, item.Wav.Length / 1500);
-                }
-            }
-
-            if (initialItems.Count == 0 || token.IsCancellationRequested)
+            // Esperar únicamente al primer fragmento para iniciar casi al instante (<1s)
+            if (!await channel.Reader.WaitToReadAsync(token) || !channel.Reader.TryRead(out var first))
             {
                 UpdateTtsUi("stopped");
                 return;
             }
 
             UpdateTtsUi("speaking");
-
             int lastHighlightedBlock = -1;
-            int initialPos = 0;
+            var inFlight = new Queue<(int BlockIndex, Task PlayTask)>();
 
-            async Task<(int BlockIndex, Windows.Storage.Streams.InMemoryRandomAccessStream Stream, Windows.Media.Core.MediaSource Source)?> ReadAndPrepareNextAsync()
+            void HighlightIfChanged(int blockIdx)
             {
-                (int BlockIndex, byte[] Wav) nextItem;
-                if (initialPos < initialItems.Count)
-                {
-                    nextItem = initialItems[initialPos++];
-                }
-                else
-                {
-                    if (!await channel.Reader.WaitToReadAsync(token)) return null;
-                    if (!channel.Reader.TryRead(out nextItem)) return null;
-                }
-
-                var (s, src) = await CreateMediaSourceAsync(nextItem.Wav);
-                return (nextItem.BlockIndex, s, src);
-            }
-
-            var currentPrepared = await ReadAndPrepareNextAsync();
-            while (currentPrepared.HasValue && !token.IsCancellationRequested)
-            {
-                var (blockIdx, curStream, curSource) = currentPrepared.Value;
-
                 if (blockIdx != lastHighlightedBlock)
                 {
                     lastHighlightedBlock = blockIdx;
                     _ = RunScript($"window.highlightTTSBlock && window.highlightTTSBlock({blockIdx});");
                 }
+            }
 
-                var playTask = PlaySourceAsync(_neuralPlayer!, curSource, GetSelectedTtsSpeed(), isPrimary: true, token);
+            HighlightIfChanged(first.BlockIndex);
+            inFlight.Enqueue((first.BlockIndex, _pcmPlayer.EnqueueAsync(first.Pcm, first.SampleRate, token)));
 
-                // Mientras suena el bloque actual, esperar y pre-abrir el siguiente en _standbyPlayer
-                var nextTask = ReadAndPrepareNextAsync();
-                (int BlockIndex, Windows.Storage.Streams.InMemoryRandomAccessStream Stream, Windows.Media.Core.MediaSource Source)? nextPrepared = null;
-
-                try
+            // Doble buffer en driver winmm: siempre mantener el siguiente bloque encolado en hardware
+            while (await channel.Reader.WaitToReadAsync(token))
+            {
+                while (channel.Reader.TryRead(out var next))
                 {
-                    nextPrepared = await nextTask;
-                    if (nextPrepared.HasValue && !token.IsCancellationRequested)
+                    if (token.IsCancellationRequested) break;
+                    var playTask = _pcmPlayer.EnqueueAsync(next.Pcm, next.SampleRate, token);
+                    inFlight.Enqueue((next.BlockIndex, playTask));
+
+                    if (inFlight.Count >= 2)
                     {
-                        _standbyPlayer!.Source = nextPrepared.Value.Source;
+                        var finished = inFlight.Dequeue();
+                        await finished.PlayTask;
+                        if (inFlight.Count > 0)
+                        {
+                            HighlightIfChanged(inFlight.Peek().BlockIndex);
+                        }
                     }
                 }
-                catch (OperationCanceledException) { }
+            }
 
-                try
-                {
-                    await playTask;
-                }
-                finally
-                {
-                    _neuralPlayer!.Source = null;
-                    curSource.Dispose();
-                    curStream.Dispose();
-                }
-
-                if (nextPrepared.HasValue)
-                {
-                    (_neuralPlayer, _standbyPlayer) = (_standbyPlayer, _neuralPlayer);
-                }
-                currentPrepared = nextPrepared;
+            while (inFlight.Count > 0 && !token.IsCancellationRequested)
+            {
+                var remaining = inFlight.Dequeue();
+                HighlightIfChanged(remaining.BlockIndex);
+                await remaining.PlayTask;
             }
 
             if (!token.IsCancellationRequested)
@@ -632,71 +573,6 @@ public sealed partial class EpubReaderView : UserControl
                 await RunScript($"window.startTTS && window.startTTS({speed.ToString(System.Globalization.CultureInfo.InvariantCulture)});");
             }
         }
-    }
-
-    private void EnsureNeuralPlayer()
-    {
-        if (_neuralPlayer == null)
-        {
-            _neuralPlayer = new Windows.Media.Playback.MediaPlayer();
-            _neuralPlayer.MediaEnded += (s, _) =>
-            {
-                var tcs = ReferenceEquals(s, _neuralPlayer) ? _neuralPlaybackTcs : _standbyPlaybackTcs;
-                DispatcherQueue.TryEnqueue(() => tcs?.TrySetResult(true));
-            };
-            _neuralPlayer.MediaFailed += (s, _) =>
-            {
-                var tcs = ReferenceEquals(s, _neuralPlayer) ? _neuralPlaybackTcs : _standbyPlaybackTcs;
-                DispatcherQueue.TryEnqueue(() => tcs?.TrySetResult(false));
-            };
-        }
-
-        if (_standbyPlayer == null)
-        {
-            _standbyPlayer = new Windows.Media.Playback.MediaPlayer();
-            _standbyPlayer.MediaEnded += (s, _) =>
-            {
-                var tcs = ReferenceEquals(s, _neuralPlayer) ? _neuralPlaybackTcs : _standbyPlaybackTcs;
-                DispatcherQueue.TryEnqueue(() => tcs?.TrySetResult(true));
-            };
-            _standbyPlayer.MediaFailed += (s, _) =>
-            {
-                var tcs = ReferenceEquals(s, _neuralPlayer) ? _neuralPlaybackTcs : _standbyPlaybackTcs;
-                DispatcherQueue.TryEnqueue(() => tcs?.TrySetResult(false));
-            };
-        }
-    }
-
-    private static async Task<(Windows.Storage.Streams.InMemoryRandomAccessStream Stream, Windows.Media.Core.MediaSource Source)> CreateMediaSourceAsync(byte[] wavBytes)
-    {
-        var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-        using (var writer = new Windows.Storage.Streams.DataWriter(stream))
-        {
-            writer.WriteBytes(wavBytes);
-            await writer.StoreAsync();
-            await writer.FlushAsync();
-            writer.DetachStream();
-        }
-        stream.Seek(0);
-        var source = Windows.Media.Core.MediaSource.CreateFromStream(stream, "audio/wav");
-        return (stream, source);
-    }
-
-    private async Task PlaySourceAsync(Windows.Media.Playback.MediaPlayer player, Windows.Media.Core.MediaSource source, double speed, bool isPrimary, CancellationToken token)
-    {
-        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (isPrimary) _neuralPlaybackTcs = tcs;
-        else _standbyPlaybackTcs = tcs;
-
-        using var reg = token.Register(() => tcs.TrySetCanceled(token));
-        if (!ReferenceEquals(player.Source, source))
-        {
-            player.Source = source;
-        }
-        player.PlaybackSession.PlaybackRate = Math.Clamp(speed, 0.5, 2.5);
-        player.Play();
-
-        await tcs.Task;
     }
 
     private void PopulateTtsVoices(JsonElement vArr)

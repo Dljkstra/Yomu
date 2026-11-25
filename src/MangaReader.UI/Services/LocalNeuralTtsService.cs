@@ -215,6 +215,54 @@ public sealed class LocalNeuralTtsService : IDisposable
         }
     }
 
+    public async Task<(byte[] PcmBytes, int SampleRate)?> SynthesizePcm16Async(
+        string voiceId,
+        string text,
+        float speed = 1.0f,
+        int trailingSilenceMs = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(text)) return null;
+
+        string normalized = TtsTextPreprocessor.NormalizeForSpeech(text);
+        if (string.IsNullOrWhiteSpace(normalized)) return null;
+
+        var paths = ResolveModelPaths(voiceId);
+        if (paths == null) return null;
+
+        await _synthGate.WaitAsync(cancellationToken);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return await Task.Run<(byte[] PcmBytes, int SampleRate)?>(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                EnsureEngineLoaded(voiceId, paths.Value);
+
+                float clampedSpeed = Math.Clamp(speed, 0.5f, 2.5f);
+                var audio = _activeTts!.Generate(normalized, clampedSpeed, 0);
+                if (audio == null || audio.Samples == null || audio.Samples.Length == 0)
+                    return null;
+
+                byte[] pcm = WavEncoder.EncodePcm16Bytes(audio.Samples, audio.SampleRate, trimSilence: true, trailingSilenceMs: trailingSilenceMs);
+                return (pcm, audio.SampleRate);
+            }, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            _synthGate.Release();
+        }
+    }
+
     public async Task<byte[]?> SynthesizeWavAsync(
         string voiceId,
         string text,

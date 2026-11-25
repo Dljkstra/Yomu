@@ -7,6 +7,26 @@ namespace MangaReader.Domain.Common;
 /// </summary>
 public static class WavEncoder
 {
+    public static byte[] EncodePcm16Bytes(ReadOnlySpan<float> samples, int sampleRate, bool trimSilence = true, int trailingSilenceMs = 0)
+    {
+        if (sampleRate <= 0) throw new ArgumentOutOfRangeException(nameof(sampleRate));
+
+        ReadOnlySpan<float> slice = trimSilence ? TrimEdges(samples, sampleRate) : samples;
+        int extraSilenceSamples = trailingSilenceMs > 0 ? (int)((long)sampleRate * trailingSilenceMs / 1000) : 0;
+        int totalSamples = slice.Length + extraSilenceSamples;
+        var pcm = new byte[totalSamples * 2];
+
+        int offset = 0;
+        for (int i = 0; i < slice.Length; i++)
+        {
+            float clamped = Math.Clamp(slice[i], -1.0f, 1.0f);
+            short val = (short)Math.Round(clamped * 32767.0f);
+            BitConverter.TryWriteBytes(pcm.AsSpan(offset, 2), val);
+            offset += 2;
+        }
+        return pcm;
+    }
+
     public static byte[] EncodePcm16Mono(ReadOnlySpan<float> samples, int sampleRate, bool trimSilence = true, int trailingSilenceMs = 0)
     {
         if (sampleRate <= 0) throw new ArgumentOutOfRangeException(nameof(sampleRate));
