@@ -288,6 +288,32 @@ public static class ReaderScripts
             window.__ttsPreferredVoice = name || '';
           };
 
+          window.getTTSBlocks = function () {
+            var blocks = leafBlocks();
+            var res = [];
+            for (var i = 0; i < blocks.length; i++) {
+              var t = (blocks[i].textContent || '').trim();
+              if (t.length > 0) {
+                res.push({ index: i, text: t });
+              }
+            }
+            return res;
+          };
+
+          window.highlightTTSBlock = function (index) {
+            var blocks = leafBlocks();
+            blocks.forEach(function (b) { b.classList.remove('tts-speaking'); });
+            var el = blocks[index];
+            if (el) {
+              el.classList.add('tts-speaking');
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          };
+
+          window.clearTTSHighlight = function () {
+            leafBlocks().forEach(function (b) { b.classList.remove('tts-speaking'); });
+          };
+
           window.startTTS = function (speed) {
             if (!('speechSynthesis' in window)) { return false; }
             window.stopTTS();

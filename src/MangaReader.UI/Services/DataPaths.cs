@@ -27,6 +27,9 @@ public static class DataPaths
     /// <summary>Carpeta de caché de portadas.</summary>
     public static string CoversPath => Path.Combine(Root, "Covers");
 
+    /// <summary>Carpeta local donde se guardan los modelos de voz neuronal offline (Piper/ONNX).</summary>
+    public static string TtsVoicesPath => Path.Combine(Root, "TtsVoices");
+
     /// <summary>Carpeta de destino para archivos descargados desde Google Drive (prototipo de importación).</summary>
     public static string GoogleDriveImportsPath
     {

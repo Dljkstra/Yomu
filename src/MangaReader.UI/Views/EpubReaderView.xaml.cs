@@ -18,6 +18,10 @@ public sealed partial class EpubReaderView : UserControl
     public EpubReaderViewModel ViewModel { get; }
     private bool _isWebViewReady = false;
     private string? _pendingHtml;
+    private Windows.Media.Playback.MediaPlayer? _neuralPlayer;
+    private CancellationTokenSource? _neuralTtsCts;
+    private TaskCompletionSource<bool>? _neuralPlaybackTcs;
+    private bool _neuralPaused;
 
     public EpubReaderView()
     {
@@ -324,23 +328,52 @@ public sealed partial class EpubReaderView : UserControl
 
     private async void OnTtsPlayClicked(object sender, RoutedEventArgs e)
     {
+        if (_neuralPaused && _neuralPlayer != null)
+        {
+            _neuralPaused = false;
+            _neuralPlayer.Play();
+            UpdateTtsUi("speaking");
+            return;
+        }
+
         double speed = GetSelectedTtsSpeed();
+        if (TtsVoiceCombo?.SelectedItem is ComboBoxItem item && item.Tag is string tag && tag.StartsWith("neural:", StringComparison.Ordinal))
+        {
+            string voiceId = tag.Substring("neural:".Length);
+            await StartNeuralTtsAsync(voiceId, speed);
+            return;
+        }
+
         await RunScript($"window.startTTS && window.startTTS({speed.ToString(System.Globalization.CultureInfo.InvariantCulture)});");
     }
 
     private async void OnTtsPauseClicked(object sender, RoutedEventArgs e)
     {
+        if (_neuralPlayer != null && _neuralTtsCts != null && !_neuralPaused)
+        {
+            _neuralPaused = true;
+            _neuralPlayer.Pause();
+            UpdateTtsUi("paused");
+            return;
+        }
+
         await RunScript("window.pauseTTS && window.pauseTTS();");
     }
 
     private async void OnTtsStopClicked(object sender, RoutedEventArgs e)
     {
+        StopNeuralTts();
         await RunScript("window.stopTTS && window.stopTTS();");
+        UpdateTtsUi("stopped");
     }
 
     private async void OnTtsSpeedChanged(object sender, SelectionChangedEventArgs e)
     {
         double speed = GetSelectedTtsSpeed();
+        if (_neuralPlayer != null)
+        {
+            try { _neuralPlayer.PlaybackSession.PlaybackRate = speed; } catch { }
+        }
         await RunScript($"window.__ttsRate = {speed.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
     }
 
@@ -348,8 +381,177 @@ public sealed partial class EpubReaderView : UserControl
     {
         if (TtsVoiceCombo?.SelectedItem is ComboBoxItem item && item.Tag is string voiceName)
         {
-            await RunScript($"window.setTTSVoice && window.setTTSVoice({JsonSerializer.Serialize(voiceName)});");
+            if (!voiceName.StartsWith("neural:", StringComparison.Ordinal))
+            {
+                await RunScript($"window.setTTSVoice && window.setTTSVoice({JsonSerializer.Serialize(voiceName)});");
+            }
         }
+    }
+
+    private void StopNeuralTts()
+    {
+        _neuralPaused = false;
+        _neuralTtsCts?.Cancel();
+        _neuralTtsCts?.Dispose();
+        _neuralTtsCts = null;
+        _neuralPlaybackTcs?.TrySetResult(false);
+        _neuralPlaybackTcs = null;
+
+        if (_neuralPlayer != null)
+        {
+            try
+            {
+                _neuralPlayer.Pause();
+                _neuralPlayer.Source = null;
+            }
+            catch { }
+        }
+
+        _ = RunScript("window.clearTTSHighlight && window.clearTTSHighlight();");
+    }
+
+    private async Task StartNeuralTtsAsync(string voiceId, double speed)
+    {
+        StopNeuralTts();
+        await RunScript("window.stopTTS && window.stopTTS();");
+
+        var cts = new CancellationTokenSource();
+        _neuralTtsCts = cts;
+        var token = cts.Token;
+        bool isEs = Services.AppServices.Loc.IsSpanish;
+
+        try
+        {
+            if (!Services.AppServices.NeuralTts.IsVoiceDownloaded(voiceId))
+            {
+                if (TtsStatusText != null)
+                    TtsStatusText.Text = isEs ? "Descargando voz..." : "Downloading voice...";
+
+                var prog = new Progress<double>(pct =>
+                {
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (TtsStatusText != null && !token.IsCancellationRequested)
+                            TtsStatusText.Text = isEs ? $"Descargando {(int)(pct * 100)}%" : $"Downloading {(int)(pct * 100)}%";
+                    });
+                });
+
+                bool ok = await Services.AppServices.NeuralTts.EnsureVoiceDownloadedAsync(voiceId, prog, token);
+                if (!ok)
+                {
+                    // Sin conexión o descarga fallida: caer suavemente al TTS clásico de Windows
+                    if (!token.IsCancellationRequested)
+                    {
+                        await RunScript($"window.startTTS && window.startTTS({speed.ToString(System.Globalization.CultureInfo.InvariantCulture)});");
+                    }
+                    return;
+                }
+
+                // Actualizar etiqueta "(Descargada)" en el combo sin perder la selección
+                if (TtsVoiceCombo?.SelectedItem is ComboBoxItem selItem)
+                {
+                    var profile = Services.LocalNeuralTtsService.FindProfile(voiceId);
+                    if (profile != null) selItem.Content = profile.DisplayName;
+                }
+            }
+
+            if (EpubWebView.CoreWebView2 == null) return;
+            string rawJson = await EpubWebView.ExecuteScriptAsync("JSON.stringify(window.getTTSBlocks ? window.getTTSBlocks() : [])");
+            string unescaped = JsonSerializer.Deserialize<string>(rawJson) ?? "[]";
+            using var doc = JsonDocument.Parse(unescaped);
+            var blocks = new List<(int Index, string Text)>();
+            foreach (var el in doc.RootElement.EnumerateArray())
+            {
+                int idx = el.TryGetProperty("index", out var idxProp) ? idxProp.GetInt32() : 0;
+                string txt = el.TryGetProperty("text", out var txtProp) ? txtProp.GetString() ?? "" : "";
+                if (!string.IsNullOrWhiteSpace(txt))
+                {
+                    blocks.Add((idx, txt));
+                }
+            }
+
+            if (blocks.Count == 0 || token.IsCancellationRequested) return;
+
+            EnsureNeuralPlayer();
+            UpdateTtsUi("speaking");
+
+            Task<byte[]?>? nextSynth = Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, blocks[0].Text, 1.0f, token);
+
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                if (token.IsCancellationRequested) break;
+
+                var currentSynth = nextSynth;
+                nextSynth = (i + 1 < blocks.Count)
+                    ? Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, blocks[i + 1].Text, 1.0f, token)
+                    : null;
+
+                byte[]? wavBytes = currentSynth != null ? await currentSynth : null;
+                if (token.IsCancellationRequested) break;
+                if (wavBytes == null || wavBytes.Length == 0) continue;
+
+                await RunScript($"window.highlightTTSBlock && window.highlightTTSBlock({blocks[i].Index});");
+                await PlayWavBytesAsync(wavBytes, GetSelectedTtsSpeed(), token);
+            }
+
+            if (!token.IsCancellationRequested)
+            {
+                await RunScript("window.clearTTSHighlight && window.clearTTSHighlight();");
+                UpdateTtsUi("stopped");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Detenido por el usuario o cambio de capítulo
+        }
+        catch
+        {
+            if (!token.IsCancellationRequested)
+            {
+                await RunScript($"window.startTTS && window.startTTS({speed.ToString(System.Globalization.CultureInfo.InvariantCulture)});");
+            }
+        }
+    }
+
+    private void EnsureNeuralPlayer()
+    {
+        if (_neuralPlayer != null) return;
+        _neuralPlayer = new Windows.Media.Playback.MediaPlayer();
+        _neuralPlayer.MediaEnded += (_, _) =>
+        {
+            DispatcherQueue.TryEnqueue(() => _neuralPlaybackTcs?.TrySetResult(true));
+        };
+        _neuralPlayer.MediaFailed += (_, _) =>
+        {
+            DispatcherQueue.TryEnqueue(() => _neuralPlaybackTcs?.TrySetResult(false));
+        };
+    }
+
+    private async Task PlayWavBytesAsync(byte[] wavBytes, double speed, CancellationToken token)
+    {
+        if (_neuralPlayer == null) return;
+
+        using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        using (var writer = new Windows.Storage.Streams.DataWriter(stream))
+        {
+            writer.WriteBytes(wavBytes);
+            await writer.StoreAsync();
+            await writer.FlushAsync();
+            writer.DetachStream();
+        }
+        stream.Seek(0);
+
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _neuralPlaybackTcs = tcs;
+
+        using var reg = token.Register(() => tcs.TrySetCanceled(token));
+        using var mediaSource = Windows.Media.Core.MediaSource.CreateFromStream(stream, "audio/wav");
+
+        _neuralPlayer.Source = mediaSource;
+        _neuralPlayer.PlaybackSession.PlaybackRate = Math.Clamp(speed, 0.5, 2.5);
+        _neuralPlayer.Play();
+
+        await tcs.Task;
     }
 
     private void PopulateTtsVoices(JsonElement vArr)
@@ -357,16 +559,31 @@ public sealed partial class EpubReaderView : UserControl
         if (TtsVoiceCombo == null) return;
         TtsVoiceCombo.Items.Clear();
 
-        var autoItem = new ComboBoxItem { Content = "Auto (Recomendada / Natural)", Tag = "" };
-        TtsVoiceCombo.Items.Add(autoItem);
-
         int selectedIdx = 0;
-        int i = 1;
+        int i = 0;
+
+        // 1. Voces Neuronales Offline (Piper / Sherpa-ONNX) al inicio
+        foreach (var profile in Services.LocalNeuralTtsService.Catalog)
+        {
+            bool downloaded = Services.AppServices.NeuralTts.IsVoiceDownloaded(profile.Id);
+            string label = downloaded ? profile.DisplayName : $"{profile.DisplayName} ({profile.SizeLabel})";
+            TtsVoiceCombo.Items.Add(new ComboBoxItem
+            {
+                Content = label,
+                Tag = $"neural:{profile.Id}"
+            });
+            if (downloaded && selectedIdx == 0 && i > 0) selectedIdx = i;
+            i++;
+        }
+
+        // 2. Respaldo: Voces clásicas locales de Windows
+        TtsVoiceCombo.Items.Add(new ComboBoxItem { Content = "Auto (Windows local)", Tag = "" });
+        i++;
+
         foreach (var v in vArr.EnumerateArray())
         {
             string name = v.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             bool isNatural = v.TryGetProperty("isNatural", out var nat) && nat.GetBoolean();
-            bool isDefault = v.TryGetProperty("isDefault", out var def) && def.GetBoolean();
 
             if (string.IsNullOrWhiteSpace(name)) continue;
 
@@ -374,14 +591,11 @@ public sealed partial class EpubReaderView : UserControl
             if (display.StartsWith("Microsoft ", StringComparison.OrdinalIgnoreCase))
                 display = display.Substring(10);
 
-            var item = new ComboBoxItem
+            TtsVoiceCombo.Items.Add(new ComboBoxItem
             {
                 Content = isNatural ? $"✨ {display}" : display,
                 Tag = name
-            };
-            TtsVoiceCombo.Items.Add(item);
-
-            if (isDefault) selectedIdx = i;
+            });
             i++;
         }
 
@@ -394,6 +608,7 @@ public sealed partial class EpubReaderView : UserControl
     {
         if (e.ClickedItem is EpubSpineItem item)
         {
+            StopNeuralTts();
             _ = RunScript("window.stopTTS && window.stopTTS();");
             _ = ViewModel.GoToChapterAsync(item);
         }
@@ -419,18 +634,21 @@ public sealed partial class EpubReaderView : UserControl
 
     private void OnPreviousChapterClicked(object sender, RoutedEventArgs e)
     {
+        StopNeuralTts();
         _ = RunScript("window.stopTTS && window.stopTTS();");
         _ = ViewModel.PreviousChapterAsync();
     }
 
     private void OnNextChapterClicked(object sender, RoutedEventArgs e)
     {
+        StopNeuralTts();
         _ = RunScript("window.stopTTS && window.stopTTS();");
         _ = ViewModel.NextChapterAsync();
     }
 
     private void OnCloseClicked(object sender, RoutedEventArgs e)
     {
+        StopNeuralTts();
         _ = RunScript("window.stopTTS && window.stopTTS();");
         if (MainWindow.Instance?.IsFullScreen == true)
         {
@@ -465,6 +683,7 @@ public sealed partial class EpubReaderView : UserControl
             case Windows.System.VirtualKey.Space:
             case Windows.System.VirtualKey.GamepadDPadRight:
             case Windows.System.VirtualKey.GamepadRightShoulder:
+                StopNeuralTts();
                 _ = RunScript("window.stopTTS && window.stopTTS();");
                 _ = ViewModel.NextChapterAsync();
                 e.Handled = true;
@@ -474,6 +693,7 @@ public sealed partial class EpubReaderView : UserControl
             case Windows.System.VirtualKey.PageUp:
             case Windows.System.VirtualKey.GamepadDPadLeft:
             case Windows.System.VirtualKey.GamepadLeftShoulder:
+                StopNeuralTts();
                 _ = RunScript("window.stopTTS && window.stopTTS();");
                 _ = ViewModel.PreviousChapterAsync();
                 e.Handled = true;
@@ -487,6 +707,7 @@ public sealed partial class EpubReaderView : UserControl
                 }
                 else
                 {
+                    StopNeuralTts();
                     _ = RunScript("window.stopTTS && window.stopTTS();");
                     _ = ViewModel.CloseAsync();
                 }

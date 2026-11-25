@@ -71,6 +71,7 @@ public static class AppServices
     public static IGoogleDriveService GoogleDrive { get; } = new GoogleDriveService();
     public static LibraryWatcherService WatcherService { get; } = new(SettingsRepository, ScannerService, BookRepository, DetectionService, CoverService);
     public static ThemeService ThemeService { get; } = new(SettingsRepository);
+    public static LocalNeuralTtsService NeuralTts { get; } = new();
     public static LocalizationService Loc => LocalizationService.Instance;
 
     public static IMangaReaderEngine CreateMangaEngine(string? filePath = null)
