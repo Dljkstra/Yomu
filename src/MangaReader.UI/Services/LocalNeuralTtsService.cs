@@ -127,8 +127,8 @@ public sealed class LocalNeuralTtsService : IDisposable
         config.Model.Vits.DataDir = paths.DataDir;
         config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
         config.Model.Provider = "cpu";
-        config.SilenceScale = 0.22f;
-        config.MaxNumSentences = 4;
+        config.SilenceScale = 0.28f;
+        config.MaxNumSentences = 2;
 
         _activeTts = new OfflineTts(config);
         _loadedVoiceId = voiceId;
@@ -219,6 +219,7 @@ public sealed class LocalNeuralTtsService : IDisposable
         string voiceId,
         string text,
         float speed = 1.0f,
+        int trailingSilenceMs = 0,
         CancellationToken cancellationToken = default)
     {
         if (_disposed || string.IsNullOrWhiteSpace(text)) return null;
@@ -244,7 +245,7 @@ public sealed class LocalNeuralTtsService : IDisposable
                 if (audio == null || audio.Samples == null || audio.Samples.Length == 0)
                     return null;
 
-                return WavEncoder.EncodePcm16Mono(audio.Samples, audio.SampleRate, trimSilence: true);
+                return WavEncoder.EncodePcm16Mono(audio.Samples, audio.SampleRate, trimSilence: true, trailingSilenceMs: trailingSilenceMs);
             }, cancellationToken);
         }
         catch (OperationCanceledException)

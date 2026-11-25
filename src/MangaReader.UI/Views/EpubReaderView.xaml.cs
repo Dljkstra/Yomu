@@ -491,67 +491,111 @@ public sealed partial class EpubReaderView : UserControl
             if (sentences.Count == 0 || token.IsCancellationRequested) return;
 
             EnsureNeuralPlayer();
-            UpdateTtsUi("speaking");
+            if (TtsStatusText != null)
+                TtsStatusText.Text = isEs ? "Preparando..." : "Preparing...";
 
-            // Buffer de pre-síntesis de 3 oraciones por adelantado para eliminar pausas entre saltos de línea
-            const int lookahead = 3;
-            var synthQueue = new Queue<Task<byte[]?>>();
-            int enqueued = 0;
-            while (enqueued < Math.Min(lookahead, sentences.Count))
+            // Productor en segundo plano con buffer acotado (hasta 8 oraciones por adelantado)
+            var channel = System.Threading.Channels.Channel.CreateBounded<(int BlockIndex, byte[] Wav)>(
+                new System.Threading.Channels.BoundedChannelOptions(8)
+                {
+                    SingleWriter = true,
+                    SingleReader = true,
+                    FullMode = System.Threading.Channels.BoundedChannelFullMode.Wait
+                });
+
+            _ = Task.Run(async () =>
             {
-                synthQueue.Enqueue(Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, sentences[enqueued].Text, 1.0f, token));
-                enqueued++;
+                try
+                {
+                    for (int idx = 0; idx < sentences.Count; idx++)
+                    {
+                        if (token.IsCancellationRequested) break;
+                        bool isParagraphBreak = idx + 1 < sentences.Count && sentences[idx + 1].BlockIndex != sentences[idx].BlockIndex;
+                        int trailingMs = isParagraphBreak ? 480 : 260;
+
+                        byte[]? wav = await Services.AppServices.NeuralTts.SynthesizeWavAsync(
+                            voiceId, sentences[idx].Text, 1.0f, trailingMs, token);
+
+                        if (wav != null && wav.Length > 0)
+                        {
+                            await channel.Writer.WriteAsync((sentences[idx].BlockIndex, wav), token);
+                        }
+                    }
+                }
+                catch (OperationCanceledException) { }
+                finally
+                {
+                    channel.Writer.TryComplete();
+                }
+            }, token);
+
+            // Pre-llenar hasta 2 elementos iniciales (o lo que haya si son muy cortos como título + subtítulo)
+            // para que nunca se agote el buffer tras encabezados cortos ("4", "Blake")
+            var initialItems = new List<(int BlockIndex, byte[] Wav)>();
+            int initialChars = 0;
+            while (initialItems.Count < 3 && initialChars < 80 && await channel.Reader.WaitToReadAsync(token))
+            {
+                if (channel.Reader.TryRead(out var item))
+                {
+                    initialItems.Add(item);
+                    initialChars += Math.Max(15, item.Wav.Length / 1500);
+                }
             }
 
-            int lastHighlightedBlock = -1;
-            Windows.Storage.Streams.InMemoryRandomAccessStream? nextStream = null;
-            Windows.Media.Core.MediaSource? nextSource = null;
-
-            for (int i = 0; i < sentences.Count; i++)
+            if (initialItems.Count == 0 || token.IsCancellationRequested)
             {
-                if (token.IsCancellationRequested) break;
+                UpdateTtsUi("stopped");
+                return;
+            }
 
-                var currentSynth = synthQueue.Dequeue();
-                if (enqueued < sentences.Count)
+            UpdateTtsUi("speaking");
+
+            int lastHighlightedBlock = -1;
+            int initialPos = 0;
+
+            async Task<(int BlockIndex, Windows.Storage.Streams.InMemoryRandomAccessStream Stream, Windows.Media.Core.MediaSource Source)?> ReadAndPrepareNextAsync()
+            {
+                (int BlockIndex, byte[] Wav) nextItem;
+                if (initialPos < initialItems.Count)
                 {
-                    synthQueue.Enqueue(Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, sentences[enqueued].Text, 1.0f, token));
-                    enqueued++;
+                    nextItem = initialItems[initialPos++];
+                }
+                else
+                {
+                    if (!await channel.Reader.WaitToReadAsync(token)) return null;
+                    if (!channel.Reader.TryRead(out nextItem)) return null;
                 }
 
-                // Si ya estaba pre-cargado en el reproductor secundario, usarlo al instante (<5ms)
-                Windows.Storage.Streams.InMemoryRandomAccessStream? curStream = nextStream;
-                Windows.Media.Core.MediaSource? curSource = nextSource;
-                nextStream = null;
-                nextSource = null;
+                var (s, src) = await CreateMediaSourceAsync(nextItem.Wav);
+                return (nextItem.BlockIndex, s, src);
+            }
 
-                if (curSource == null)
-                {
-                    byte[]? wavBytes = await currentSynth;
-                    if (token.IsCancellationRequested) break;
-                    if (wavBytes == null || wavBytes.Length == 0) continue;
-                    (curStream, curSource) = await CreateMediaSourceAsync(wavBytes);
-                }
+            var currentPrepared = await ReadAndPrepareNextAsync();
+            while (currentPrepared.HasValue && !token.IsCancellationRequested)
+            {
+                var (blockIdx, curStream, curSource) = currentPrepared.Value;
 
-                int blockIdx = sentences[i].BlockIndex;
                 if (blockIdx != lastHighlightedBlock)
                 {
                     lastHighlightedBlock = blockIdx;
                     _ = RunScript($"window.highlightTTSBlock && window.highlightTTSBlock({blockIdx});");
                 }
 
-                // Iniciar reproducción en el reproductor activo
                 var playTask = PlaySourceAsync(_neuralPlayer!, curSource, GetSelectedTtsSpeed(), isPrimary: true, token);
 
-                // Mientras suena, si el siguiente ya terminó o termina pronto, pre-abrirlo en _standbyPlayer
-                if (synthQueue.Count > 0 && synthQueue.Peek().IsCompletedSuccessfully)
+                // Mientras suena el bloque actual, esperar y pre-abrir el siguiente en _standbyPlayer
+                var nextTask = ReadAndPrepareNextAsync();
+                (int BlockIndex, Windows.Storage.Streams.InMemoryRandomAccessStream Stream, Windows.Media.Core.MediaSource Source)? nextPrepared = null;
+
+                try
                 {
-                    var readyBytes = synthQueue.Peek().Result;
-                    if (readyBytes != null && readyBytes.Length > 0)
+                    nextPrepared = await nextTask;
+                    if (nextPrepared.HasValue && !token.IsCancellationRequested)
                     {
-                        (nextStream, nextSource) = await CreateMediaSourceAsync(readyBytes);
-                        _standbyPlayer!.Source = nextSource;
+                        _standbyPlayer!.Source = nextPrepared.Value.Source;
                     }
                 }
+                catch (OperationCanceledException) { }
 
                 try
                 {
@@ -561,18 +605,15 @@ public sealed partial class EpubReaderView : UserControl
                 {
                     _neuralPlayer!.Source = null;
                     curSource.Dispose();
-                    curStream?.Dispose();
+                    curStream.Dispose();
                 }
 
-                // Intercambiar reproductores para transición sin pausas
-                if (nextSource != null)
+                if (nextPrepared.HasValue)
                 {
                     (_neuralPlayer, _standbyPlayer) = (_standbyPlayer, _neuralPlayer);
                 }
+                currentPrepared = nextPrepared;
             }
-
-            nextSource?.Dispose();
-            nextStream?.Dispose();
 
             if (!token.IsCancellationRequested)
             {

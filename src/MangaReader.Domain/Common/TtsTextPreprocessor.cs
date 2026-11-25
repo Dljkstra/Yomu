@@ -42,10 +42,10 @@ public static partial class TtsTextPreprocessor
     }
 
     /// <summary>
-    /// Divide párrafos muy largos en bloques de oraciones completas (~260 caracteres)
-    /// sin cortar jamás en comas, respetando la entonación natural en puntos y signos.
+    /// Divide párrafos largos en oraciones completas (~140 caracteres máx.)
+    /// sin cortar jamás en comas, para que cada síntesis sea rápida (&lt;1.5s) y natural.
     /// </summary>
-    public static List<string> SplitIntoSentences(string normalizedText, int maxChunkLength = 260)
+    public static List<string> SplitIntoSentences(string normalizedText, int maxChunkLength = 140)
     {
         var result = new List<string>();
         if (string.IsNullOrWhiteSpace(normalizedText)) return result;

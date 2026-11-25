@@ -7,12 +7,14 @@ namespace MangaReader.Domain.Common;
 /// </summary>
 public static class WavEncoder
 {
-    public static byte[] EncodePcm16Mono(ReadOnlySpan<float> samples, int sampleRate, bool trimSilence = true)
+    public static byte[] EncodePcm16Mono(ReadOnlySpan<float> samples, int sampleRate, bool trimSilence = true, int trailingSilenceMs = 0)
     {
         if (sampleRate <= 0) throw new ArgumentOutOfRangeException(nameof(sampleRate));
 
         ReadOnlySpan<float> slice = trimSilence ? TrimEdges(samples, sampleRate) : samples;
-        int dataBytes = slice.Length * 2;
+        int extraSilenceSamples = trailingSilenceMs > 0 ? (int)((long)sampleRate * trailingSilenceMs / 1000) : 0;
+        int totalSamples = slice.Length + extraSilenceSamples;
+        int dataBytes = totalSamples * 2;
         var wav = new byte[44 + dataBytes];
 
         // RIFF header
@@ -42,6 +44,7 @@ public static class WavEncoder
             BitConverter.TryWriteBytes(wav.AsSpan(offset, 2), pcm);
             offset += 2;
         }
+        // Los bytes restantes (extraSilenceSamples * 2) ya están inicializados en 0 (silencio puro)
 
         return wav;
     }
