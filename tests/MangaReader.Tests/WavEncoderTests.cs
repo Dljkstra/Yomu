@@ -35,6 +35,34 @@ public class WavEncoderTests
     }
 
     [Fact]
+    public void EncodePcm16Mono_TrimsLeadingAndTrailingSilence()
+    {
+        var samples = new float[20000];
+        // Poner señal real solo en el centro (10000..10500)
+        for (int i = 10000; i < 10500; i++) samples[i] = 0.5f;
+
+        byte[] trimmed = WavEncoder.EncodePcm16Mono(samples, 22050, trimSilence: true);
+        byte[] untrimmed = WavEncoder.EncodePcm16Mono(samples, 22050, trimSilence: false);
+
+        Assert.True(trimmed.Length < untrimmed.Length);
+    }
+
+    [Fact]
+    public void TtsTextPreprocessor_NormalizesSpanishDialogueAndSplitsSentences()
+    {
+        string raw = "—Es hora de volver a casa, amigo —dijo. <<Tenemos un problema...>> ¿Vamos?";
+        string normalized = TtsTextPreprocessor.NormalizeForSpeech(raw);
+
+        Assert.DoesNotContain("—", normalized);
+        Assert.DoesNotContain("<<", normalized);
+        Assert.DoesNotContain(">>", normalized);
+        Assert.DoesNotContain("...", normalized);
+
+        var sentences = TtsTextPreprocessor.SplitIntoSentences(normalized);
+        Assert.Equal(2, sentences.Count);
+    }
+
+    [Fact]
     public void EncodePcm16Mono_InvalidSampleRate_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => WavEncoder.EncodePcm16Mono(new float[] { 0.1f }, 0));

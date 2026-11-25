@@ -381,7 +381,15 @@ public sealed partial class EpubReaderView : UserControl
     {
         if (TtsVoiceCombo?.SelectedItem is ComboBoxItem item && item.Tag is string voiceName)
         {
-            if (!voiceName.StartsWith("neural:", StringComparison.Ordinal))
+            if (voiceName.StartsWith("neural:", StringComparison.Ordinal))
+            {
+                string voiceId = voiceName.Substring("neural:".Length);
+                if (Services.AppServices.NeuralTts.IsVoiceDownloaded(voiceId))
+                {
+                    _ = Services.AppServices.NeuralTts.WarmUpAsync(voiceId);
+                }
+            }
+            else
             {
                 await RunScript($"window.setTTSVoice && window.setTTSVoice({JsonSerializer.Serialize(voiceName)});");
             }
@@ -459,38 +467,56 @@ public sealed partial class EpubReaderView : UserControl
             string rawJson = await EpubWebView.ExecuteScriptAsync("JSON.stringify(window.getTTSBlocks ? window.getTTSBlocks() : [])");
             string unescaped = JsonSerializer.Deserialize<string>(rawJson) ?? "[]";
             using var doc = JsonDocument.Parse(unescaped);
-            var blocks = new List<(int Index, string Text)>();
+            var sentences = new List<(int BlockIndex, string Text)>();
             foreach (var el in doc.RootElement.EnumerateArray())
             {
                 int idx = el.TryGetProperty("index", out var idxProp) ? idxProp.GetInt32() : 0;
                 string txt = el.TryGetProperty("text", out var txtProp) ? txtProp.GetString() ?? "" : "";
-                if (!string.IsNullOrWhiteSpace(txt))
+                string normalized = Domain.Common.TtsTextPreprocessor.NormalizeForSpeech(txt);
+                foreach (string sentence in Domain.Common.TtsTextPreprocessor.SplitIntoSentences(normalized))
                 {
-                    blocks.Add((idx, txt));
+                    sentences.Add((idx, sentence));
                 }
             }
 
-            if (blocks.Count == 0 || token.IsCancellationRequested) return;
+            if (sentences.Count == 0 || token.IsCancellationRequested) return;
 
             EnsureNeuralPlayer();
             UpdateTtsUi("speaking");
 
-            Task<byte[]?>? nextSynth = Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, blocks[0].Text, 1.0f, token);
+            // Buffer de pre-síntesis de 3 oraciones por adelantado para eliminar pausas entre saltos de línea
+            const int lookahead = 3;
+            var synthQueue = new Queue<Task<byte[]?>>();
+            int enqueued = 0;
+            while (enqueued < Math.Min(lookahead, sentences.Count))
+            {
+                synthQueue.Enqueue(Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, sentences[enqueued].Text, 1.0f, token));
+                enqueued++;
+            }
 
-            for (int i = 0; i < blocks.Count; i++)
+            int lastHighlightedBlock = -1;
+            for (int i = 0; i < sentences.Count; i++)
             {
                 if (token.IsCancellationRequested) break;
 
-                var currentSynth = nextSynth;
-                nextSynth = (i + 1 < blocks.Count)
-                    ? Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, blocks[i + 1].Text, 1.0f, token)
-                    : null;
+                var currentSynth = synthQueue.Dequeue();
+                if (enqueued < sentences.Count)
+                {
+                    synthQueue.Enqueue(Services.AppServices.NeuralTts.SynthesizeWavAsync(voiceId, sentences[enqueued].Text, 1.0f, token));
+                    enqueued++;
+                }
 
-                byte[]? wavBytes = currentSynth != null ? await currentSynth : null;
+                byte[]? wavBytes = await currentSynth;
                 if (token.IsCancellationRequested) break;
                 if (wavBytes == null || wavBytes.Length == 0) continue;
 
-                await RunScript($"window.highlightTTSBlock && window.highlightTTSBlock({blocks[i].Index});");
+                int blockIdx = sentences[i].BlockIndex;
+                if (blockIdx != lastHighlightedBlock)
+                {
+                    lastHighlightedBlock = blockIdx;
+                    await RunScript($"window.highlightTTSBlock && window.highlightTTSBlock({blockIdx});");
+                }
+
                 await PlayWavBytesAsync(wavBytes, GetSelectedTtsSpeed(), token);
             }
 
@@ -600,6 +626,15 @@ public sealed partial class EpubReaderView : UserControl
         }
 
         TtsVoiceCombo.SelectedIndex = selectedIdx;
+
+        if (TtsVoiceCombo.SelectedItem is ComboBoxItem active && active.Tag is string activeTag && activeTag.StartsWith("neural:", StringComparison.Ordinal))
+        {
+            string activeId = activeTag.Substring("neural:".Length);
+            if (Services.AppServices.NeuralTts.IsVoiceDownloaded(activeId))
+            {
+                _ = Services.AppServices.NeuralTts.WarmUpAsync(activeId);
+            }
+        }
     }
 
     // ------- Controles existentes -------

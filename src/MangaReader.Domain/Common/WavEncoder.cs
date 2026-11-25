@@ -7,11 +7,12 @@ namespace MangaReader.Domain.Common;
 /// </summary>
 public static class WavEncoder
 {
-    public static byte[] EncodePcm16Mono(ReadOnlySpan<float> samples, int sampleRate)
+    public static byte[] EncodePcm16Mono(ReadOnlySpan<float> samples, int sampleRate, bool trimSilence = true)
     {
         if (sampleRate <= 0) throw new ArgumentOutOfRangeException(nameof(sampleRate));
 
-        int dataBytes = samples.Length * 2;
+        ReadOnlySpan<float> slice = trimSilence ? TrimEdges(samples, sampleRate) : samples;
+        int dataBytes = slice.Length * 2;
         var wav = new byte[44 + dataBytes];
 
         // RIFF header
@@ -34,14 +35,36 @@ public static class WavEncoder
         BitConverter.TryWriteBytes(wav.AsSpan(40, 4), dataBytes);
 
         int offset = 44;
-        for (int i = 0; i < samples.Length; i++)
+        for (int i = 0; i < slice.Length; i++)
         {
-            float clamped = Math.Clamp(samples[i], -1.0f, 1.0f);
+            float clamped = Math.Clamp(slice[i], -1.0f, 1.0f);
             short pcm = (short)Math.Round(clamped * 32767.0f);
             BitConverter.TryWriteBytes(wav.AsSpan(offset, 2), pcm);
             offset += 2;
         }
 
         return wav;
+    }
+
+    private static ReadOnlySpan<float> TrimEdges(ReadOnlySpan<float> samples, int sampleRate)
+    {
+        if (samples.Length == 0) return samples;
+        const float threshold = 0.0025f;
+        int pad = Math.Max(0, sampleRate / 40); // ~25 ms de margen natural
+
+        int first = 0;
+        while (first < samples.Length && Math.Abs(samples[first]) < threshold)
+            first++;
+
+        if (first >= samples.Length)
+            return samples[..Math.Min(samples.Length, pad)];
+
+        int last = samples.Length - 1;
+        while (last > first && Math.Abs(samples[last]) < threshold)
+            last--;
+
+        int start = Math.Max(0, first - pad);
+        int end = Math.Min(samples.Length - 1, last + pad);
+        return samples.Slice(start, end - start + 1);
     }
 }

@@ -72,17 +72,66 @@ public sealed class LocalNeuralTtsService : IDisposable
 
     private (string ModelOnnx, string TokensTxt, string DataDir)? ResolveModelPaths(string voiceId)
     {
-        string dir = GetVoiceDirectory(voiceId);
-        if (!Directory.Exists(dir)) return null;
+        foreach (string baseDir in new[] { GetVoiceDirectory(voiceId), Path.Combine(AppContext.BaseDirectory, "TtsVoices", voiceId) })
+        {
+            if (!Directory.Exists(baseDir)) continue;
 
-        string? onnx = Directory.EnumerateFiles(dir, "*.onnx", SearchOption.AllDirectories)
-            .OrderByDescending(f => new FileInfo(f).Length)
-            .FirstOrDefault();
-        string? tokens = Directory.EnumerateFiles(dir, "tokens.txt", SearchOption.AllDirectories).FirstOrDefault();
-        string? dataDir = Directory.EnumerateDirectories(dir, "espeak-ng-data", SearchOption.AllDirectories).FirstOrDefault();
+            string? onnx = Directory.EnumerateFiles(baseDir, "*.onnx", SearchOption.AllDirectories)
+                .OrderByDescending(f => new FileInfo(f).Length)
+                .FirstOrDefault();
+            string? tokens = Directory.EnumerateFiles(baseDir, "tokens.txt", SearchOption.AllDirectories).FirstOrDefault();
+            string? dataDir = Directory.EnumerateDirectories(baseDir, "espeak-ng-data", SearchOption.AllDirectories).FirstOrDefault();
 
-        if (onnx == null || tokens == null || dataDir == null) return null;
-        return (onnx, tokens, dataDir);
+            if (onnx != null && tokens != null && dataDir != null)
+                return (onnx, tokens, dataDir);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Precarga el modelo ONNX en segundo plano para eliminar la latencia al pulsar Reproducir.
+    /// </summary>
+    public async Task WarmUpAsync(string voiceId, CancellationToken cancellationToken = default)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(voiceId)) return;
+        var paths = ResolveModelPaths(voiceId);
+        if (paths == null) return;
+
+        await _synthGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_activeTts != null && string.Equals(_loadedVoiceId, voiceId, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            await Task.Run(() => EnsureEngineLoaded(voiceId, paths.Value), cancellationToken);
+        }
+        catch { }
+        finally
+        {
+            _synthGate.Release();
+        }
+    }
+
+    private void EnsureEngineLoaded(string voiceId, (string ModelOnnx, string TokensTxt, string DataDir) paths)
+    {
+        if (_activeTts != null && string.Equals(_loadedVoiceId, voiceId, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _activeTts?.Dispose();
+        _activeTts = null;
+
+        var config = new OfflineTtsConfig();
+        config.Model.Vits.Model = paths.ModelOnnx;
+        config.Model.Vits.Tokens = paths.TokensTxt;
+        config.Model.Vits.DataDir = paths.DataDir;
+        config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount, 2, 8);
+        config.Model.Provider = "cpu";
+        config.SilenceScale = 0.35f;
+        config.MaxNumSentences = 2;
+
+        _activeTts = new OfflineTts(config);
+        _loadedVoiceId = voiceId;
     }
 
     public async Task<bool> EnsureVoiceDownloadedAsync(
@@ -174,6 +223,9 @@ public sealed class LocalNeuralTtsService : IDisposable
     {
         if (_disposed || string.IsNullOrWhiteSpace(text)) return null;
 
+        string normalized = TtsTextPreprocessor.NormalizeForSpeech(text);
+        if (string.IsNullOrWhiteSpace(normalized)) return null;
+
         var paths = ResolveModelPaths(voiceId);
         if (paths == null) return null;
 
@@ -185,30 +237,14 @@ public sealed class LocalNeuralTtsService : IDisposable
             return await Task.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-
-                if (_activeTts == null || !string.Equals(_loadedVoiceId, voiceId, StringComparison.OrdinalIgnoreCase))
-                {
-                    _activeTts?.Dispose();
-                    _activeTts = null;
-
-                    var config = new OfflineTtsConfig();
-                    config.Model.Vits.Model = paths.Value.ModelOnnx;
-                    config.Model.Vits.Tokens = paths.Value.TokensTxt;
-                    config.Model.Vits.DataDir = paths.Value.DataDir;
-                    config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
-                    config.Model.Provider = "cpu";
-                    config.MaxNumSentences = 1;
-
-                    _activeTts = new OfflineTts(config);
-                    _loadedVoiceId = voiceId;
-                }
+                EnsureEngineLoaded(voiceId, paths.Value);
 
                 float clampedSpeed = Math.Clamp(speed, 0.5f, 2.5f);
-                var audio = _activeTts.Generate(text, clampedSpeed, 0);
+                var audio = _activeTts!.Generate(normalized, clampedSpeed, 0);
                 if (audio == null || audio.Samples == null || audio.Samples.Length == 0)
                     return null;
 
-                return WavEncoder.EncodePcm16Mono(audio.Samples, audio.SampleRate);
+                return WavEncoder.EncodePcm16Mono(audio.Samples, audio.SampleRate, trimSilence: true);
             }, cancellationToken);
         }
         catch (OperationCanceledException)
