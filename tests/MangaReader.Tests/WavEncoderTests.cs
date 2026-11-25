@@ -58,8 +58,16 @@ public class WavEncoderTests
         Assert.DoesNotContain(">>", normalized);
         Assert.DoesNotContain("...", normalized);
 
-        var sentences = TtsTextPreprocessor.SplitIntoSentences(normalized);
-        Assert.Equal(2, sentences.Count);
+        // Párrafo corto (<= 260 chars) se mantiene unido para prosodia continua
+        var shortChunks = TtsTextPreprocessor.SplitIntoSentences(normalized);
+        Assert.Single(shortChunks);
+
+        // Párrafo largo (> 100 chars con límite 100) se divide solo en límites de oración, nunca en comas
+        string longText = "Mientras saboreaba el último caramelo rojo, observé cómo Léane se alejaba calle abajo. Poco después, me giré lentamente e intenté caminar hacia Adam y Ryder.";
+        var longChunks = TtsTextPreprocessor.SplitIntoSentences(longText, maxChunkLength: 100);
+        Assert.Equal(2, longChunks.Count);
+        Assert.EndsWith(".", longChunks[0]);
+        Assert.EndsWith(".", longChunks[1]);
     }
 
     [Fact]

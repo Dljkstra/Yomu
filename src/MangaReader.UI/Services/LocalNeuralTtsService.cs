@@ -125,10 +125,10 @@ public sealed class LocalNeuralTtsService : IDisposable
         config.Model.Vits.Model = paths.ModelOnnx;
         config.Model.Vits.Tokens = paths.TokensTxt;
         config.Model.Vits.DataDir = paths.DataDir;
-        config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount, 2, 8);
+        config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
         config.Model.Provider = "cpu";
-        config.SilenceScale = 0.35f;
-        config.MaxNumSentences = 2;
+        config.SilenceScale = 0.22f;
+        config.MaxNumSentences = 4;
 
         _activeTts = new OfflineTts(config);
         _loadedVoiceId = voiceId;

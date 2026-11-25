@@ -42,31 +42,44 @@ public static partial class TtsTextPreprocessor
     }
 
     /// <summary>
-    /// Divide un párrafo en oraciones cortas (máx. ~180 caracteres) para que el motor
-    /// neuronal empiece a hablar en &lt;250 ms y mantenga pausas naturales.
+    /// Divide párrafos muy largos en bloques de oraciones completas (~260 caracteres)
+    /// sin cortar jamás en comas, respetando la entonación natural en puntos y signos.
     /// </summary>
-    public static List<string> SplitIntoSentences(string normalizedText, int maxChunkLength = 180)
+    public static List<string> SplitIntoSentences(string normalizedText, int maxChunkLength = 260)
     {
         var result = new List<string>();
         if (string.IsNullOrWhiteSpace(normalizedText)) return result;
 
+        if (normalizedText.Length <= maxChunkLength)
+        {
+            result.Add(normalizedText);
+            return result;
+        }
+
         int start = 0;
+        var current = new System.Text.StringBuilder();
+
         for (int i = 0; i < normalizedText.Length; i++)
         {
             char c = normalizedText[i];
-            bool isSentenceEnd = c == '.' || c == '!' || c == '?';
-            bool isSoftSplit = (c == ',' || c == ':') && (i - start >= maxChunkLength / 2);
-
-            if (isSentenceEnd || isSoftSplit)
+            if (c == '.' || c == '!' || c == '?')
             {
-                // Incluir signos de cierre pegados (ej. !?, ")
                 while (i + 1 < normalizedText.Length && (normalizedText[i + 1] == '!' || normalizedText[i + 1] == '?' || normalizedText[i + 1] == '.'))
                     i++;
 
-                string chunk = normalizedText.Substring(start, i - start + 1).Trim();
-                if (chunk.Length > 0)
-                    result.Add(chunk);
+                string sentence = normalizedText.Substring(start, i - start + 1).Trim();
                 start = i + 1;
+
+                if (sentence.Length > 0)
+                {
+                    if (current.Length > 0 && current.Length + 1 + sentence.Length > maxChunkLength)
+                    {
+                        result.Add(current.ToString());
+                        current.Clear();
+                    }
+                    if (current.Length > 0) current.Append(' ');
+                    current.Append(sentence);
+                }
             }
         }
 
@@ -74,8 +87,19 @@ public static partial class TtsTextPreprocessor
         {
             string tail = normalizedText.Substring(start).Trim();
             if (tail.Length > 0)
-                result.Add(tail);
+            {
+                if (current.Length > 0 && current.Length + 1 + tail.Length > maxChunkLength)
+                {
+                    result.Add(current.ToString());
+                    current.Clear();
+                }
+                if (current.Length > 0) current.Append(' ');
+                current.Append(tail);
+            }
         }
+
+        if (current.Length > 0)
+            result.Add(current.ToString());
 
         return result;
     }
