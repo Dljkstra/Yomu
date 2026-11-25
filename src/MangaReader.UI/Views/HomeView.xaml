@@ -7,6 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:MangaReader.Domain.Models"
     xmlns:common="using:MangaReader.UI.Common"
+    XYFocusKeyboardNavigation="Enabled"
     mc:Ignorable="d">
 
     <Grid Background="{ThemeResource AppBackgroundBrush}">
@@ -187,6 +188,16 @@
                                     <TextBlock Text="{x:Bind ViewModel.AddedThisWeekCount, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
                                     <TextBlock x:Name="HomeAddedThisWeekLabel" Text="{x:Bind ViewModel.LngAddedThisWeek, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
                                     <TextBlock Text="{x:Bind ViewModel.IndexedVolume, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Width="184" CornerRadius="12" Background="{ThemeResource AppCardBackgroundBrush}"
+                                    BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1" Padding="16">
+                                <StackPanel Spacing="6">
+                                    <FontIcon Glyph="&#xE823;" FontSize="18" Foreground="#a855f7" />
+                                    <TextBlock Text="{x:Bind ViewModel.WeeklyReadingTimeText, Mode=OneWay}" FontSize="24" FontWeight="Bold" Foreground="{ThemeResource AppTextPrimaryBrush}" />
+                                    <TextBlock Text="{x:Bind ViewModel.LngReadingThisWeek, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource AppTextSecondaryBrush}" />
+                                    <TextBlock Text="{x:Bind ViewModel.ReadingStreakText, Mode=OneWay}" FontSize="10" Foreground="{ThemeResource AppTextMutedBrush}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>

@@ -14,7 +14,7 @@
     <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img src="https://img.shields.io/badge/WinUI-3.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="WinUI 3" /></a>
     <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Tests-78%20Passed-brightgreen?style=for-the-badge" alt="78 Tests Passed" />
+    <img src="https://img.shields.io/badge/Tests-107%20Passed-brightgreen?style=for-the-badge" alt="107 Tests Passed" />
     <img src="https://img.shields.io/badge/Privacidad-100%25%20Offline-blue?style=for-the-badge" alt="100% Offline" />
   </p>
 
@@ -22,9 +22,9 @@
     <a href="#características-principales">Características</a> •
     <a href="#formatos-compatibles">Formatos</a> •
     <a href="#atajos-de-teclado">Atajos de Teclado</a> •
+    <a href="MANUAL_USUARIO.md">Manual de Usuario</a> •
     <a href="#arquitectura-del-sistema">Arquitectura</a> •
-    <a href="#compilación-y-despliegue">Compilación</a> •
-    <a href="#apoyo-al-proyecto">Apoyo</a>
+    <a href="#compilación-y-despliegue">Compilación</a>
   </p>
 
 </div>
@@ -45,17 +45,17 @@
       <td><b>Biblioteca Dual Unificada</b></td>
       <td>
         Separación estricta y navegación optimizada para <b>Mangas/Cómics</b> y <b>Libros Digitales</b>.<br />
-        Incluye carrusel Hero ("Última Sesión"), sección "Continuar Leyendo" con progreso en tiempo real, categorización personalizada con portadas propias y filtros por estado (<i>Todos, En curso, Favoritos, Terminados, Ocultos</i>).
+        Incluye carrusel Hero ("Última Sesión"), sección "Continuar Leyendo" con arrastre por ratón, estadísticas semanales con racha diaria, categorización personalizada y colecciones inteligentes (<i>Todos, En curso, Favoritos, Terminados, Sin empezar, Casi terminados &gt;50%, Ocultos</i>).
       </td>
     </tr>
     <tr>
       <td><b>Motor de Manga y Cómics</b></td>
       <td>
         • Streaming de páginas directo desde archivos comprimidos sin extracción completa en disco.<br />
-        • Caché en memoria LRU para navegación fluida a 60+ FPS.<br />
-        • Lectura derecha a izquierda (<b>RTL tradicional japonés</b>) e izquierda a derecha (<b>LTR occidental</b>).<br />
-        • Modos de visualización de una sola página y doble página con división automática de spreads.<br />
-        • Búsqueda de texto en páginas mediante <b>Windows OCR nativo</b> sin dependencias externas.
+        • Caché LRU de bytes y pre-decodificación de <code>ImageSource</code> para cambios de página instantáneos.<br />
+        • Lectura derecha a izquierda (<b>RTL tradicional japonés</b>), izquierda a derecha (<b>LTR occidental</b>) y modo <b>Webtoon vertical</b>.<br />
+        • Vista de 1 o 2 páginas, recorte automático inteligente de bordes por píxeles, filtros visuales (<i>Tinta Pura, Alto Contraste, Invertido, Sepia</i>) y marcadores con nota.<br />
+        • Búsqueda de texto en páginas mediante <b>Windows OCR nativo</b> y navegación completa con mando (<b>Gamepad</b>).
       </td>
     </tr>
     <tr>
@@ -252,7 +252,7 @@ El proyecto sigue los principios de **Clean Architecture** (Arquitectura Limpia)
     <tr>
       <td><b>MangaReader.Tests</b></td>
       <td>xUnit, .NET 10</td>
-      <td>Suite automatizada de 78 pruebas unitarias que cubren repositorios, ordenamiento natural, normalización y motores de extracción.</td>
+      <td>Suite automatizada de 107 pruebas unitarias y de integración que cubren repositorios, estadísticas, recorte por píxeles, ordenamiento natural, normalización y motores de extracción.</td>
     </tr>
   </tbody>
 </table>

@@ -43,6 +43,8 @@ public sealed partial class MangaLibraryView : UserControl
         if (FilterBtnEnCurso != null) FilterBtnEnCurso.Content = loc["Filter_InProgress"];
         if (FilterBtnFavoritos != null) FilterBtnFavoritos.Content = loc["Filter_Favorites"];
         if (FilterBtnTerminados != null) FilterBtnTerminados.Content = loc["Filter_Completed"];
+        if (FilterBtnSinEmpezar != null) FilterBtnSinEmpezar.Content = loc["Filter_NotStarted"];
+        if (FilterBtnCasiTerminados != null) FilterBtnCasiTerminados.Content = loc["Filter_AlmostDone"];
         if (FilterBtnOcultos != null) FilterBtnOcultos.Content = loc["Filter_Hidden"];
 
         if (CollectionHeaderText != null) CollectionHeaderText.Text = loc.IsSpanish ? "Mi Colección" : "My Collection";
@@ -129,6 +131,8 @@ public sealed partial class MangaLibraryView : UserControl
             (FilterBtnEnCurso, "En curso"),
             (FilterBtnFavoritos, "Favoritos"),
             (FilterBtnTerminados, "Terminados"),
+            (FilterBtnSinEmpezar, "Sin empezar"),
+            (FilterBtnCasiTerminados, "Casi terminados"),
             (FilterBtnOcultos, "Ocultos")
         };
 

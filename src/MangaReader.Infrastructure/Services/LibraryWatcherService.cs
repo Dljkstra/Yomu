@@ -14,6 +14,14 @@ public class LibraryWatcherService
 
     private readonly List<FileSystemWatcher> _watchers = new();
     private readonly ConcurrentDictionary<string, Timer> _pendingDebounceTimers = new();
+    private readonly SemaphoreSlim _watcherLock = new(1, 1);
+
+    private sealed class SyncScanProgress : IProgress<ScanProgressReport>
+    {
+        private readonly Action<ScanProgressReport> _handler;
+        public SyncScanProgress(Action<ScanProgressReport> handler) => _handler = handler;
+        public void Report(ScanProgressReport value) => _handler(value);
+    }
 
     public event Action? OnLibraryChanged;
 
@@ -51,7 +59,7 @@ public class LibraryWatcherService
             bool anyAdded = false;
             foreach (var folder in watchedFolders.Where(f => !f.IsPaused && Directory.Exists(f.Path)))
             {
-                var progress = new Progress<ScanProgressReport>(r =>
+                var progress = new SyncScanProgress(r =>
                 {
                     if (r.FilesAdded > 0) anyAdded = true;
                 });
@@ -85,10 +93,11 @@ public class LibraryWatcherService
 
     public async Task RefreshWatchersAsync()
     {
-        StopWatchers();
-
+        await _watcherLock.WaitAsync();
         try
         {
+            StopWatchers();
+
             var watchedFolders = await _settingsRepository.GetWatchedFoldersAsync();
             foreach (var folder in watchedFolders.Where(f => !f.IsPaused && Directory.Exists(f.Path)))
             {
@@ -130,6 +139,10 @@ public class LibraryWatcherService
         {
             // Error al leer configuración
         }
+        finally
+        {
+            _watcherLock.Release();
+        }
     }
 
     public void StopWatchers()
@@ -158,8 +171,12 @@ public class LibraryWatcherService
                 {
                     _pendingDebounceTimers.TryRemove(p, out var t);
                     t?.Dispose();
-                    await _scannerService.ScanFolderAsync(p, recursive: true);
-                    OnLibraryChanged?.Invoke();
+                    try
+                    {
+                        await _scannerService.ScanFolderAsync(p, recursive: true);
+                        OnLibraryChanged?.Invoke();
+                    }
+                    catch { /* Ignorar errores transitorios en escaneo de subcarpeta */ }
                 }, null, 1500, Timeout.Infinite),
                 (p, existingTimer) =>
                 {

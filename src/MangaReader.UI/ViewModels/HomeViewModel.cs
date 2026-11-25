@@ -75,7 +75,14 @@ public partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private string _libraryBreakdown = "mangas · 0 libros";
 
+    [ObservableProperty]
+    private string _weeklyReadingTimeText = "0 min";
+
+    [ObservableProperty]
+    private string _readingStreakText = "Racha: 0 días";
+
     public string LngActivitySummary => AppServices.Loc["Home_ActivitySummary"];
+    public string LngReadingThisWeek => AppServices.Loc["Home_ReadingThisWeek"];
     public string LngTitlesInLibrary => AppServices.Loc["Home_TitlesInLibrary"];
     public string LngInProgress => AppServices.Loc["Home_InProgress"];
     public string LngInProgressSubtitle => AppServices.Loc["Home_InProgressSubtitle"];
@@ -145,6 +152,11 @@ public partial class HomeViewModel : ObservableObject
             TotalTitlesText = visible.Count.ToString();
             UpdateIndexedVolume(visible);
             UpdateLastSession(visible);
+
+            var stats = await AppServices.ReadingStatsRepository.GetSummaryAsync();
+            int mins = stats.TotalMinutesThisWeek;
+            WeeklyReadingTimeText = mins >= 60 ? $"{mins / 60} h {mins % 60} min" : $"{mins} min";
+            ReadingStreakText = AppServices.Loc.Get("Home_StreakDays", stats.CurrentStreakDays);
 
             // El orden de prioridad del carrusel: en progreso reciente -> favoritos -> añadidos recientes
             var heroSource = visible

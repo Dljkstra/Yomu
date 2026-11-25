@@ -147,6 +147,16 @@ public sealed partial class BookDetailView : UserControl
 
     private void OnBackClicked(object sender, RoutedEventArgs e) => ViewModel.GoBack();
 
+    private void OnDetailKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.GamepadB ||
+            (e.Key == Windows.System.VirtualKey.Escape && e.OriginalSource is not TextBox))
+        {
+            ViewModel.GoBack();
+            e.Handled = true;
+        }
+    }
+
     private void OnOpenClicked(object sender, RoutedEventArgs e) => ViewModel.OpenCurrent();
 
     private void OnToggleFavoriteClicked(object sender, RoutedEventArgs e)

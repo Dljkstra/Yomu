@@ -7,6 +7,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:MangaReader.Domain.Models"
     xmlns:vm="using:MangaReader.UI.ViewModels"
+    XYFocusKeyboardNavigation="Enabled"
+    KeyDown="OnDetailKeyDown"
     mc:Ignorable="d">
 
     <UserControl.Resources>

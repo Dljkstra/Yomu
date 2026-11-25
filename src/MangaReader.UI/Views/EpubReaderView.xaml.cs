@@ -132,18 +132,25 @@ public sealed partial class EpubReaderView : UserControl
 
     private async void UpdateHtmlContent(string html)
     {
-        // Inyectar el chrome de anotaciones (CSS + JS) en el documento del motor.
-        string withChrome = InjectReaderChrome(html);
-        _pendingHtml = withChrome;
+        try
+        {
+            // Inyectar el chrome de anotaciones (CSS + JS) en el documento del motor.
+            string withChrome = InjectReaderChrome(html);
+            _pendingHtml = withChrome;
 
-        if (_isWebViewReady && EpubWebView.CoreWebView2 != null)
-        {
-            EpubWebView.NavigateToString(_pendingHtml);
-            _pendingHtml = null;
+            if (_isWebViewReady && EpubWebView.CoreWebView2 != null)
+            {
+                EpubWebView.NavigateToString(_pendingHtml);
+                _pendingHtml = null;
+            }
+            else
+            {
+                await EnsureWebViewInitializedAsync();
+            }
         }
-        else
+        catch
         {
-            await EnsureWebViewInitializedAsync();
+            // WebView initialization or navigation failure
         }
     }
 
@@ -228,8 +235,15 @@ public sealed partial class EpubReaderView : UserControl
 
     private async void OnAnnotationsChanged()
     {
-        await ApplyAnnotationsAsync();
-        await RunScript("window.clearSelection && window.clearSelection();");
+        try
+        {
+            await ApplyAnnotationsAsync();
+            await RunScript("window.clearSelection && window.clearSelection();");
+        }
+        catch
+        {
+            // Error applying annotations
+        }
     }
 
     private async void OnRequestScrollToAnnotation(string id)
@@ -418,6 +432,10 @@ public sealed partial class EpubReaderView : UserControl
     private void OnCloseClicked(object sender, RoutedEventArgs e)
     {
         _ = RunScript("window.stopTTS && window.stopTTS();");
+        if (MainWindow.Instance?.IsFullScreen == true)
+        {
+            MainWindow.Instance.ToggleFullScreen();
+        }
         _ = ViewModel.CloseAsync();
     }
 
@@ -428,6 +446,13 @@ public sealed partial class EpubReaderView : UserControl
 
     private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (e.Key != Windows.System.VirtualKey.Escape &&
+            e.Key != Windows.System.VirtualKey.F11 &&
+            (e.OriginalSource is TextBox || Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(this.XamlRoot) is TextBox))
+        {
+            return;
+        }
+
         switch (e.Key)
         {
             case Windows.System.VirtualKey.F11:
@@ -440,6 +465,7 @@ public sealed partial class EpubReaderView : UserControl
             case Windows.System.VirtualKey.Space:
             case Windows.System.VirtualKey.GamepadDPadRight:
             case Windows.System.VirtualKey.GamepadRightShoulder:
+                _ = RunScript("window.stopTTS && window.stopTTS();");
                 _ = ViewModel.NextChapterAsync();
                 e.Handled = true;
                 break;
@@ -448,6 +474,7 @@ public sealed partial class EpubReaderView : UserControl
             case Windows.System.VirtualKey.PageUp:
             case Windows.System.VirtualKey.GamepadDPadLeft:
             case Windows.System.VirtualKey.GamepadLeftShoulder:
+                _ = RunScript("window.stopTTS && window.stopTTS();");
                 _ = ViewModel.PreviousChapterAsync();
                 e.Handled = true;
                 break;
@@ -460,6 +487,7 @@ public sealed partial class EpubReaderView : UserControl
                 }
                 else
                 {
+                    _ = RunScript("window.stopTTS && window.stopTTS();");
                     _ = ViewModel.CloseAsync();
                 }
                 e.Handled = true;

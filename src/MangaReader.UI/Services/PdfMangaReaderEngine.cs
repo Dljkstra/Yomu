@@ -123,6 +123,7 @@ public class PdfMangaReaderEngine : IMangaReaderEngine
     private async Task<byte[]?> RenderPageAsync(int pageIndex, CancellationToken cancellationToken)
     {
         if (_pdfDocument == null) return null;
+        if (pageIndex < 1 || pageIndex > _pages.Count) return null;
 
         await _renderGate.WaitAsync(cancellationToken);
         try
@@ -145,6 +146,11 @@ public class PdfMangaReaderEngine : IMangaReaderEngine
             await reader.LoadAsync((uint)memStream.Size);
             byte[] bytes = new byte[memStream.Size];
             reader.ReadBytes(bytes);
+
+            if (bytes.Length == 0)
+            {
+                return null;
+            }
 
             lock (_cacheLock)
             {

@@ -46,6 +46,8 @@ public sealed partial class BookLibraryView : UserControl
         if (BookFilterEnCurso != null) BookFilterEnCurso.Content = loc["Filter_InProgress"];
         if (BookFilterFavoritos != null) BookFilterFavoritos.Content = loc["Filter_Favorites"];
         if (BookFilterTerminados != null) BookFilterTerminados.Content = loc["Filter_Completed"];
+        if (BookFilterSinEmpezar != null) BookFilterSinEmpezar.Content = loc["Filter_NotStarted"];
+        if (BookFilterCasiTerminados != null) BookFilterCasiTerminados.Content = loc["Filter_AlmostDone"];
         if (BookFilterOcultos != null) BookFilterOcultos.Content = loc["Filter_Hidden"];
 
         if (CollectionHeaderText != null) CollectionHeaderText.Text = loc.IsSpanish ? "Mi Colección" : "My Collection";
@@ -130,6 +132,8 @@ public sealed partial class BookLibraryView : UserControl
             (BookFilterEnCurso, "En curso"),
             (BookFilterFavoritos, "Favoritos"),
             (BookFilterTerminados, "Terminados"),
+            (BookFilterSinEmpezar, "Sin empezar"),
+            (BookFilterCasiTerminados, "Casi terminados"),
             (BookFilterOcultos, "Ocultos")
         };
 

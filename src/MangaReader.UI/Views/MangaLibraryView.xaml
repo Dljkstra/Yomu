@@ -7,6 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:MangaReader.Domain.Models"
     xmlns:conv="using:MangaReader.UI.Common"
+    XYFocusKeyboardNavigation="Enabled"
     mc:Ignorable="d">
 
     <UserControl.Resources>
@@ -287,6 +288,10 @@
                                 Click="OnFilterClicked" Tag="Favoritos" />
                         <Button x:Name="FilterBtnTerminados" Content="Terminados" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center"
                                 Click="OnFilterClicked" Tag="Terminados" />
+                        <Button x:Name="FilterBtnSinEmpezar" Content="Sin empezar" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center"
+                                Click="OnFilterClicked" Tag="Sin empezar" />
+                        <Button x:Name="FilterBtnCasiTerminados" Content="Casi terminados (>50%)" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center"
+                                Click="OnFilterClicked" Tag="Casi terminados" />
                         <Button x:Name="FilterBtnOcultos" Content="Ocultos" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center"
                                 Click="OnFilterClicked" Tag="Ocultos" />
 

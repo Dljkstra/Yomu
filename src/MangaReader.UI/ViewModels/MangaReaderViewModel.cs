@@ -15,6 +15,8 @@ public partial class MangaReaderViewModel : ObservableObject
     private readonly IBookRepository _bookRepository;
     private IMangaReaderEngine? _engine;
     private Book? _currentBook;
+    private DateTime _sessionStartUtc;
+    private int _sessionStartPage;
 
     // Cancelación de renderizados: al pasar páginas rápido se descarta el render obsoleto
     private CancellationTokenSource? _renderCts;
@@ -23,6 +25,12 @@ public partial class MangaReaderViewModel : ObservableObject
     private CancellationTokenSource? _saveDebounceCts;
     // Indexado OCR en segundo plano (optimista, cancelable al cerrar)
     private CancellationTokenSource? _ocrCts;
+
+    // Caché LRU de ImageSource pre-decodificados (solo se accede desde el hilo de UI)
+    private const int MaxDecodedCacheCount = 5;
+    private readonly Dictionary<(int Page, MangaImageFilter Filter, bool Crop), ImageSource> _decodedCache = new();
+    private readonly LinkedList<(int Page, MangaImageFilter Filter, bool Crop)> _decodedLru = new();
+    private readonly Dictionary<(int Page, MangaImageFilter Filter, bool Crop), Task<ImageSource?>> _inFlightDecode = new();
 
     [ObservableProperty]
     private int _currentPage = 1;
@@ -149,9 +157,24 @@ public partial class MangaReaderViewModel : ObservableObject
         ViewMode = book.ViewMode;
 
         _renderCts?.Cancel();
+        _renderCts?.Dispose();
+        _renderCts = null;
+
         _preloadCts?.Cancel();
+        _preloadCts?.Dispose();
+        _preloadCts = null;
+
         _ocrCts?.Cancel();
+        _ocrCts?.Dispose();
         _ocrCts = new CancellationTokenSource();
+
+        // Limpiar estado visual previo para no mostrar páginas del libro anterior si falla la carga
+        ClearDecodedCache();
+        PrimaryImage = null;
+        SecondaryImage = null;
+        ShowSecondaryImage = false;
+        Bookmarks.Clear();
+        IsCurrentPageBookmarked = false;
         IsLoading = true;
 
         // Nuevo libro: se limpia la búsqueda anterior
@@ -189,6 +212,8 @@ public partial class MangaReaderViewModel : ObservableObject
 
         ScrollOffset = book.ScrollOffset;
         PendingRestoreScrollOffset = book.ScrollOffset > 0 ? book.ScrollOffset : null;
+        _sessionStartUtc = DateTime.UtcNow;
+        _sessionStartPage = CurrentPage;
 
         await LoadBookmarksAsync();
         await RenderCurrentPageAsync();
@@ -197,7 +222,7 @@ public partial class MangaReaderViewModel : ObservableObject
     [ObservableProperty]
     private bool _autoCropBorders = false;
 
-    public double CropScale => AutoCropBorders ? 1.08 : 1.0;
+    public double CropScale => 1.0;
 
     public string AutoCropLabel => AutoCropBorders
         ? (Services.AppServices.Loc.IsSpanish ? "Recorte ON" : "Crop ON")
@@ -209,6 +234,8 @@ public partial class MangaReaderViewModel : ObservableObject
         AutoCropBorders = !AutoCropBorders;
         OnPropertyChanged(nameof(CropScale));
         OnPropertyChanged(nameof(AutoCropLabel));
+        ClearDecodedCache();
+        _ = RenderCurrentPageAsync();
     }
 
     private int PageStep => ViewMode == ReaderViewMode.DoublePage && !IsVerticalMode ? (ShowSecondaryImage ? 2 : 1) : 1;
@@ -363,11 +390,34 @@ public partial class MangaReaderViewModel : ObservableObject
     public async Task CloseAsync()
     {
         _renderCts?.Cancel();
+        _renderCts?.Dispose();
+        _renderCts = null;
+
         _preloadCts?.Cancel();
+        _preloadCts?.Dispose();
+        _preloadCts = null;
+
         _ocrCts?.Cancel();
+        _ocrCts?.Dispose();
+        _ocrCts = null;
+
         await FlushProgressAsync();
+        await RecordReadingSessionAsync();
+
+        if (IsFullScreen)
+        {
+            ToggleFullScreen();
+        }
+
         _engine?.Dispose();
         _engine = null;
+
+        ClearDecodedCache();
+        PrimaryImage = null;
+        SecondaryImage = null;
+        ShowSecondaryImage = false;
+        Bookmarks.Clear();
+
         OnCloseRequested?.Invoke();
     }
 
@@ -428,20 +478,52 @@ public partial class MangaReaderViewModel : ObservableObject
         if (_engine == null) return;
 
         _preloadCts?.Cancel();
+        _preloadCts?.Dispose();
         var cts = new CancellationTokenSource();
         _preloadCts = cts;
         var token = cts.Token;
         var engine = _engine;
         int forward = CurrentPage + PageStep;
+        int prev = CurrentPage - 1;
+        var filter = ActiveFilter;
+        bool crop = AutoCropBorders;
 
+        // 1. Pre-extraer bytes en segundo plano en el motor
         _ = Task.Run(async () =>
         {
-            foreach (int page in new[] { forward, forward + 1, CurrentPage - 1 })
+            foreach (int page in new[] { forward, forward + 1, prev })
             {
                 if (token.IsCancellationRequested) return;
                 await engine.PreloadAsync(page, token);
             }
         }, token);
+
+        // 2. Pre-decodificar ImageSource de las páginas siguientes en caché de UI para cambio instantáneo (<10 ms)
+        _ = PredecodePagesAsync(new[] { forward, forward + 1, prev }, filter, crop, token);
+    }
+
+    private async Task PredecodePagesAsync(int[] pages, MangaImageFilter filter, bool crop, CancellationToken token)
+    {
+        foreach (int page in pages)
+        {
+            if (token.IsCancellationRequested || _engine == null) return;
+            if (page < 1 || page > TotalPages) continue;
+            var key = (page, filter, crop);
+            if (_decodedCache.ContainsKey(key) || _inFlightDecode.ContainsKey(key)) continue;
+
+            try
+            {
+                await GetOrDecodeBitmapAsync(page, filter, crop, token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch
+            {
+                // Pre-decodificación optimista: ignorar fallos individuales
+            }
+        }
     }
 
     private void ScheduleOcrIndexing()
@@ -621,13 +703,72 @@ public partial class MangaReaderViewModel : ObservableObject
         await LoadBookmarksAsync();
     }
 
-    private async Task<ImageSource?> LoadBitmapAsync(int pageIndex, CancellationToken token)
+    private Task<ImageSource?> LoadBitmapAsync(int pageIndex, CancellationToken token)
+        => GetOrDecodeBitmapAsync(pageIndex, ActiveFilter, AutoCropBorders, token);
+
+    private async Task<ImageSource?> GetOrDecodeBitmapAsync(int pageIndex, MangaImageFilter filter, bool crop, CancellationToken token)
+    {
+        if (_engine == null || pageIndex < 1 || pageIndex > TotalPages) return null;
+
+        var key = (pageIndex, filter, crop);
+        if (_decodedCache.TryGetValue(key, out var cached))
+        {
+            _decodedLru.Remove(key);
+            _decodedLru.AddFirst(key);
+            return cached;
+        }
+
+        if (_inFlightDecode.TryGetValue(key, out var existingTask))
+        {
+            return await existingTask;
+        }
+
+        var decodeTask = DecodeAndCacheAsync(key, token);
+        _inFlightDecode[key] = decodeTask;
+        try
+        {
+            return await decodeTask;
+        }
+        finally
+        {
+            if (_inFlightDecode.TryGetValue(key, out var current) && ReferenceEquals(current, decodeTask))
+            {
+                _inFlightDecode.Remove(key);
+            }
+        }
+    }
+
+    private async Task<ImageSource?> DecodeAndCacheAsync((int Page, MangaImageFilter Filter, bool Crop) key, CancellationToken token)
     {
         if (_engine == null) return null;
-        var bytes = await _engine.GetPageBytesAsync(pageIndex, token);
+        var bytes = await _engine.GetPageBytesAsync(key.Page, token);
         if (bytes == null || bytes.Length == 0) return null;
 
-        return await Services.MangaImageFilterService.ProcessImageAsync(bytes, ActiveFilter, token);
+        var img = await Services.MangaImageFilterService.ProcessImageAsync(bytes, key.Filter, key.Crop, token);
+        if (img != null)
+        {
+            if (_decodedCache.ContainsKey(key))
+            {
+                _decodedLru.Remove(key);
+            }
+            _decodedCache[key] = img;
+            _decodedLru.AddFirst(key);
+
+            while (_decodedCache.Count > MaxDecodedCacheCount && _decodedLru.Last != null)
+            {
+                var oldest = _decodedLru.Last.Value;
+                _decodedLru.RemoveLast();
+                _decodedCache.Remove(oldest);
+            }
+        }
+        return img;
+    }
+
+    private void ClearDecodedCache()
+    {
+        _decodedCache.Clear();
+        _decodedLru.Clear();
+        _inFlightDecode.Clear();
     }
 
     public void ScheduleProgressSave()
@@ -671,5 +812,23 @@ public partial class MangaReaderViewModel : ObservableObject
         _currentBook.ScrollOffset = ScrollOffset;
 
         await _bookRepository.UpdateProgressAsync(_currentBook.Id, CurrentPage, TotalPages, progress, null, ScrollOffset);
+    }
+
+    private async Task RecordReadingSessionAsync()
+    {
+        if (_currentBook == null) return;
+        try
+        {
+            int seconds = (int)(DateTime.UtcNow - _sessionStartUtc).TotalSeconds;
+            int pagesDelta = Math.Max(0, CurrentPage - _sessionStartPage);
+            if (seconds >= 5)
+            {
+                await AppServices.ReadingStatsRepository.RecordSessionAsync(_currentBook.Id, seconds, pagesDelta);
+            }
+        }
+        catch
+        {
+            // El registro de estadísticas nunca debe interrumpir el cierre del lector
+        }
     }
 }

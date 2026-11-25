@@ -158,3 +158,9 @@ public interface IFolderScannerService
     /// </summary>
     Task PopulateMetadataAsync(Book book, CancellationToken cancellationToken = default);
 }
+
+public interface IReadingStatsRepository
+{
+    Task RecordSessionAsync(string bookId, int durationSeconds, int pagesRead, DateTime? sessionDateLocal = null);
+    Task<ReadingStatsSummary> GetSummaryAsync(DateTime? todayLocal = null);
+}

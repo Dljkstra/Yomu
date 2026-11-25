@@ -47,6 +47,11 @@ public sealed partial class MangaReaderView : UserControl
             UpdateVerticalImageWidth();
             ApplyLocalization();
         };
+        Unloaded += (_, _) =>
+        {
+            _hudTimer?.Stop();
+            SetCursorVisible(true);
+        };
         Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
     }
 
@@ -102,8 +107,11 @@ public sealed partial class MangaReaderView : UserControl
         _hudTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _hudTimer.Tick += (s, e) =>
         {
-            ViewModel.IsHudVisible = false;
-            SetCursorVisible(false);
+            if (ViewModel.IsFullScreen)
+            {
+                ViewModel.IsHudVisible = false;
+                SetCursorVisible(false);
+            }
             _hudTimer.Stop();
         };
     }
@@ -264,6 +272,13 @@ public sealed partial class MangaReaderView : UserControl
             ViewModel.IsSearchOpen = true;
             SearchBox.Focus(FocusState.Programmatic);
             e.Handled = true;
+            return;
+        }
+
+        // No interceptar atajos de lectura mientras el usuario escribe en un campo de texto
+        if (e.Key != VirtualKey.Escape &&
+            (e.OriginalSource is TextBox || FocusManager.GetFocusedElement(this.XamlRoot) is TextBox))
+        {
             return;
         }
 

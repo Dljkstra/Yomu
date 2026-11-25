@@ -61,7 +61,11 @@ public class CoverService : ICoverService
         await _semaphore.WaitAsync(cancellationToken);
         try
         {
-            if (File.Exists(cachedPath)) return cachedPath;
+            if (File.Exists(cachedPath))
+            {
+                book.CoverPath = cachedPath;
+                return cachedPath;
+            }
             if (!File.Exists(book.FilePath) && !Directory.Exists(book.FilePath)) return null;
 
             byte[]? coverBytes = null;
@@ -75,10 +79,10 @@ public class CoverService : ICoverService
                     coverBytes = await ExtractZipCoverBytesAsync(book.FilePath);
                     break;
                 case FormatType.Cbr:
-                    coverBytes = ExtractRarCoverBytes(book.FilePath);
+                    coverBytes = await Task.Run(() => ExtractRarCoverBytes(book.FilePath), cancellationToken);
                     break;
                 case FormatType.Cb7:
-                    coverBytes = Extract7zCoverBytes(book.FilePath);
+                    coverBytes = await Task.Run(() => Extract7zCoverBytes(book.FilePath), cancellationToken);
                     break;
                 case FormatType.ImageFolder:
                     coverBytes = await ExtractFolderCoverBytesAsync(book.FilePath);

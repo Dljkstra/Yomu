@@ -15,6 +15,8 @@ public partial class EpubReaderViewModel : ObservableObject
     private readonly IAnnotationRepository _annotationRepository;
     private IEpubReaderEngine? _engine;
     private Book? _currentBook;
+    private DateTime _sessionStartUtc;
+    private int _sessionStartChapter;
 
     [ObservableProperty]
     private string _title = string.Empty;
@@ -135,6 +137,8 @@ public partial class EpubReaderViewModel : ObservableObject
         int targetChapter = Math.Clamp(book.CurrentPage - 1, 0, TotalChapters - 1);
         CurrentChapterIndex = targetChapter;
         SavedScrollRatio = book.ScrollOffset;
+        _sessionStartUtc = DateTime.UtcNow;
+        _sessionStartChapter = CurrentChapterIndex;
 
         await LoadAnnotationsAsync();
         await RenderChapterAsync();
@@ -158,6 +162,7 @@ public partial class EpubReaderViewModel : ObservableObject
     private void ScheduleProgressSave()
     {
         _saveDebounceCts?.Cancel();
+        _saveDebounceCts?.Dispose();
         _saveDebounceCts = new CancellationTokenSource();
         var token = _saveDebounceCts.Token;
 
@@ -256,9 +261,30 @@ public partial class EpubReaderViewModel : ObservableObject
     [RelayCommand]
     public async Task CloseAsync()
     {
+        _saveDebounceCts?.Cancel();
+        _saveDebounceCts?.Dispose();
+        _saveDebounceCts = null;
+
         await SaveProgressAsync();
+        if (_currentBook != null)
+        {
+            try
+            {
+                int seconds = (int)(DateTime.UtcNow - _sessionStartUtc).TotalSeconds;
+                int chaptersDelta = Math.Max(0, CurrentChapterIndex - _sessionStartChapter);
+                if (seconds >= 5)
+                {
+                    await AppServices.ReadingStatsRepository.RecordSessionAsync(_currentBook.Id, seconds, chaptersDelta);
+                }
+            }
+            catch { }
+        }
         _engine?.Dispose();
         _engine = null;
+        Spine.Clear();
+        TableOfContents.Clear();
+        Annotations.Clear();
+        CurrentHtml = string.Empty;
         OnCloseRequested?.Invoke();
     }
 

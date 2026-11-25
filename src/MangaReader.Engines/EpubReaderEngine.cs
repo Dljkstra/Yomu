@@ -129,7 +129,21 @@ public class EpubReaderEngine : IEpubReaderEngine
         double marginWidth,
         CancellationToken cancellationToken = default)
     {
-        if (_book == null) return Task.FromResult("<html><body><p>No hay libro cargado.</p></body></html>");
+        return Task.Run(() => RenderChapterHtmlCore(
+            spineItemIdOrHref, theme, fontSize, fontFamily, lineHeight, marginWidth, cancellationToken), cancellationToken);
+    }
+
+    private string RenderChapterHtmlCore(
+        string spineItemIdOrHref,
+        EpubTheme theme,
+        double fontSize,
+        string fontFamily,
+        double lineHeight,
+        double marginWidth,
+        CancellationToken cancellationToken)
+    {
+        if (_book == null) return "<html><body><p>No hay libro cargado.</p></body></html>";
+        cancellationToken.ThrowIfCancellationRequested();
 
         EpubLocalTextContentFile? chapter = null;
 
@@ -146,7 +160,7 @@ public class EpubReaderEngine : IEpubReaderEngine
 
         if (chapter == null)
         {
-            return Task.FromResult("<html><body><p>Capítulo no encontrado.</p></body></html>");
+            return "<html><body><p>Capítulo no encontrado.</p></body></html>";
         }
 
         string rawHtml = chapter.Content;
@@ -158,6 +172,7 @@ public class EpubReaderEngine : IEpubReaderEngine
 
         // Resolver imágenes locales embebidas como data-uris
         rawHtml = EmbedLocalImages(rawHtml, chapter.FilePath);
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Colores según tema
         string bgColor = theme switch
@@ -187,14 +202,15 @@ public class EpubReaderEngine : IEpubReaderEngine
         sb.AppendLine("<html><head><meta charset=\"utf-8\" />");
         sb.AppendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />");
         sb.AppendLine("<style>");
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         sb.AppendLine($@"
             body {{
                 background-color: {bgColor};
                 color: {textColor};
                 font-family: '{fontFamily}', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                font-size: {fontSize}px;
-                line-height: {lineHeight};
-                padding: 24px {marginWidth}px 80px {marginWidth}px;
+                font-size: {fontSize.ToString(inv)}px;
+                line-height: {lineHeight.ToString(inv)};
+                padding: 24px {marginWidth.ToString(inv)}px 80px {marginWidth.ToString(inv)}px;
                 max-width: 900px;
                 margin: 0 auto;
                 word-wrap: break-word;
@@ -251,7 +267,7 @@ public class EpubReaderEngine : IEpubReaderEngine
         }
 
         sb.AppendLine("</body></html>");
-        return Task.FromResult(sb.ToString());
+        return sb.ToString();
     }
 
     private string EmbedLocalImages(string html, string currentChapterPath)

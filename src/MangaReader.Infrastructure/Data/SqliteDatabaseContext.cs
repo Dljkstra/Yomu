@@ -181,6 +181,18 @@ public class SqliteDatabaseContext
                 UpdatedAt    TEXT NOT NULL,
                 FOREIGN KEY (BookId) REFERENCES Books(Id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS ReadingSessions (
+                Id              TEXT PRIMARY KEY,
+                BookId          TEXT NOT NULL,
+                SessionDate     TEXT NOT NULL,
+                DurationSeconds INTEGER NOT NULL DEFAULT 0,
+                PagesRead       INTEGER NOT NULL DEFAULT 0,
+                CreatedAt       TEXT NOT NULL,
+                FOREIGN KEY (BookId) REFERENCES Books(Id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS IX_ReadingSessions_Date ON ReadingSessions(SessionDate);
         ";
         cmd.ExecuteNonQuery();
 

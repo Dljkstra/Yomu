@@ -125,6 +125,44 @@ public class FolderScannerServiceTests : IDisposable
         Assert.Equal(ContentType.Book, added!.ContentType);
     }
 
+    [Fact]
+    public async Task ScanFolder_IgnoresTemporaryFilesAndIgnoredDirectories()
+    {
+        string subDir = Path.Combine(_scanDir, "test_temp_files");
+        Directory.CreateDirectory(subDir);
+
+        // Archivos temporales o descargas a medias
+        await File.WriteAllBytesAsync(Path.Combine(subDir, "unfinished.pdf.crdownload"), "%PDF"u8.ToArray());
+        await File.WriteAllBytesAsync(Path.Combine(subDir, "download.cbz.part"), new byte[] { 1, 2, 3 });
+        await File.WriteAllBytesAsync(Path.Combine(subDir, "archive.epub.tmp"), new byte[] { 4, 5, 6 });
+
+        // Archivo válido dentro de carpeta ignorada (.git)
+        string gitDir = Path.Combine(subDir, ".git");
+        Directory.CreateDirectory(gitDir);
+        await File.WriteAllBytesAsync(Path.Combine(gitDir, "ignored.pdf"), "%PDF-1.7\n"u8.ToArray());
+
+        var report = new ScanProgressReport();
+        var prog = new SyncProgress<ScanProgressReport>(r => report = r);
+
+        await _scanner.ScanFolderAsync(subDir, recursive: true, prog);
+
+        var imported = await _bookRepo.GetAllFilePathsAsync();
+        Assert.DoesNotContain(imported, p => p.Contains("unfinished") || p.Contains("download.cbz.part") || p.Contains("archive.epub.tmp") || p.Contains("ignored.pdf"));
+    }
+
+    [Fact]
+    public async Task ScanFolder_NonExistentFolder_CompletesGracefullyWithoutThrowing()
+    {
+        string nonExistent = Path.Combine(_testRoot, "does_not_exist_xyz");
+        var report = new ScanProgressReport();
+        var prog = new SyncProgress<ScanProgressReport>(r => report = r);
+
+        await _scanner.ScanFolderAsync(nonExistent, recursive: true, prog);
+
+        Assert.Equal(0, report.FilesDiscovered);
+        Assert.Equal(0, report.FilesAdded);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

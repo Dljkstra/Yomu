@@ -143,6 +143,14 @@ public partial class BookLibraryViewModel : ObservableObject
             {
                 list = list.Where(b => b.IsHidden).ToList();
             }
+            else if (SelectedFilter == "Sin empezar")
+            {
+                list = list.Where(b => b.ReadingPosition <= 0 && !b.IsCompleted && b.CurrentPage <= 1).ToList();
+            }
+            else if (SelectedFilter == "Casi terminados")
+            {
+                list = list.Where(b => b.ReadingPosition >= 50.0 && !b.IsCompleted).ToList();
+            }
 
             Books.Clear();
             ContinueReadingBooks.Clear();

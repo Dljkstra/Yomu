@@ -104,7 +104,10 @@ public static class MouseDragScrollHelper
 
         public void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)
         {
-            // Permitir que la rueda del ratón desplace horizontalmente cuando el scroll horizontal está activo
+            // Solo desplazar horizontalmente con la rueda si se mantiene Shift presionado,
+            // para no secuestrar el scroll vertical normal de la página al pasar el cursor por encima.
+            if (!e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift)) return;
+
             var pt = e.GetCurrentPoint(_sv);
             int mouseDelta = pt.Properties.MouseWheelDelta;
             if (mouseDelta != 0 && _sv.ScrollableWidth > 0)
