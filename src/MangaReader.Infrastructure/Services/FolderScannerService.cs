@@ -64,82 +64,97 @@ public class FolderScannerService : IFolderScannerService
         // Precarga masiva de rutas ya indexadas: evita una consulta SQLite por archivo
         var knownPaths = await _bookRepository.GetAllFilePathsAsync();
 
-        try
+        await Task.Run(() =>
         {
-            var enumOptions = new EnumerationOptions
+            try
             {
-                RecurseSubdirectories = recursive,
-                IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Hidden
-            };
-            // MaxRecursionDepth solo es válido con RecurseSubdirectories=true; asignarlo
-            // en otro caso lanza ArgumentOutOfRangeException (y el escaneo no importaba nada).
-            if (recursive) enumOptions.MaxRecursionDepth = 8;
-
-            var files = Directory.EnumerateFiles(folderPath, "*.*", enumOptions);
-            foreach (var file in files)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                // 1. Descartar archivos temporales o incompletos
-                if (file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
-                    file.EndsWith(".crdownload", StringComparison.OrdinalIgnoreCase) ||
-                    file.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ||
-                    file.EndsWith(".download", StringComparison.OrdinalIgnoreCase))
+                var enumOptions = new EnumerationOptions
                 {
-                    report.FilesSkipped++;
-                    continue;
-                }
+                    RecurseSubdirectories = recursive,
+                    IgnoreInaccessible = true,
+                    AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System | FileAttributes.Hidden
+                };
+                // MaxRecursionDepth solo es válido con RecurseSubdirectories=true; asignarlo
+                // en otro caso lanza ArgumentOutOfRangeException (y el escaneo no importaba nada).
+                if (recursive) enumOptions.MaxRecursionDepth = 8;
 
-                // 2. Comprobar extensión soportada
-                var ext = Path.GetExtension(file);
-                if (string.IsNullOrEmpty(ext) || !ScannerSupportedExtensions.Contains(ext))
+                var files = Directory.EnumerateFiles(folderPath, "*.*", enumOptions);
+                foreach (var file in files)
                 {
-                    report.FilesSkipped++;
-                    continue;
-                }
+                    cancellationToken.ThrowIfCancellationRequested();
 
-                // 3. Comprobar si está en carpetas del sistema / ignoradas
-                if (ContainsIgnoredDirectory(file))
-                {
-                    report.FilesSkipped++;
-                    continue;
-                }
-
-                // 4. Comprobar patrones de exclusión del usuario
-                if (IsExcluded(file, exclusions))
-                {
-                    report.FilesSkipped++;
-                    continue;
-                }
-
-                // 5. Comprobar tamaño para archivos genéricos comprimidos (.zip, .rar, .7z > 1.5 GB se ignoran por ser instaladores/juegos)
-                if ((ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
-                     ext.Equals(".rar", StringComparison.OrdinalIgnoreCase) ||
-                     ext.Equals(".7z", StringComparison.OrdinalIgnoreCase)))
-                {
-                    try
+                    // 1. Descartar archivos temporales o incompletos
+                    if (file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+                        file.EndsWith(".crdownload", StringComparison.OrdinalIgnoreCase) ||
+                        file.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ||
+                        file.EndsWith(".download", StringComparison.OrdinalIgnoreCase))
                     {
-                        var info = new FileInfo(file);
-                        if (info.Length > 1500L * 1024 * 1024)
+                        report.FilesSkipped++;
+                        continue;
+                    }
+
+                    // 2. Comprobar extensión soportada
+                    var ext = Path.GetExtension(file);
+                    if (string.IsNullOrEmpty(ext) || !ScannerSupportedExtensions.Contains(ext))
+                    {
+                        report.FilesSkipped++;
+                        continue;
+                    }
+
+                    // 3. Comprobar si está en carpetas del sistema / ignoradas
+                    if (ContainsIgnoredDirectory(file))
+                    {
+                        report.FilesSkipped++;
+                        continue;
+                    }
+
+                    // 4. Comprobar patrones de exclusión del usuario
+                    if (IsExcluded(file, exclusions))
+                    {
+                        report.FilesSkipped++;
+                        continue;
+                    }
+
+                    // 5. Si ya está indexado por ruta, evitar I/O extra de FileInfo/tamaño
+                    if (knownPaths.Contains(file))
+                    {
+                        report.FilesProcessed++;
+                        report.FilesSkipped++;
+                        continue;
+                    }
+
+                    // 6. Comprobar tamaño para archivos genéricos comprimidos (.zip, .rar, .7z > 1.5 GB se ignoran por ser instaladores/juegos)
+                    if (ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+                        ext.Equals(".rar", StringComparison.OrdinalIgnoreCase) ||
+                        ext.Equals(".7z", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
                         {
-                            report.FilesSkipped++;
+                            var info = new FileInfo(file);
+                            if (info.Length > 1500L * 1024 * 1024)
+                            {
+                                report.FilesSkipped++;
+                                continue;
+                            }
+                        }
+                        catch
+                        {
                             continue;
                         }
                     }
-                    catch
-                    {
-                        continue;
-                    }
-                }
 
-                candidates.Add(file);
+                    candidates.Add(file);
+                }
             }
-        }
-        catch
-        {
-            // Omitir carpetas con permisos restringidos
-        }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // Omitir carpetas con permisos restringidos
+            }
+        }, cancellationToken);
 
         report.FilesDiscovered = candidates.Count;
         progress?.Report(report);
@@ -321,42 +336,45 @@ public class FolderScannerService : IFolderScannerService
             }
             else if (book.Format == FormatType.Cbz)
             {
-                using var archive = ZipFile.OpenRead(book.FilePath);
-                var comicInfoEntry = archive.GetEntry("ComicInfo.xml");
-                if (comicInfoEntry != null)
+                await Task.Run(() =>
                 {
-                    using var stream = comicInfoEntry.Open();
-                    if (ComicInfoSerializer.Deserialize(stream) is ComicInfo ci)
+                    using var archive = ZipFile.OpenRead(book.FilePath);
+                    var comicInfoEntry = archive.GetEntry("ComicInfo.xml");
+                    if (comicInfoEntry != null)
                     {
-                        if (!string.IsNullOrWhiteSpace(ci.Title)) book.Title = ci.Title;
-                        if (!string.IsNullOrWhiteSpace(ci.Series)) book.Series = ci.Series;
-                        if (!string.IsNullOrWhiteSpace(ci.Writer)) book.Author = ci.Writer;
-                        if (!string.IsNullOrWhiteSpace(ci.Penciller)) book.Artist = ci.Penciller;
-                        if (!string.IsNullOrWhiteSpace(ci.Publisher)) book.Publisher = ci.Publisher;
-                        if (!string.IsNullOrWhiteSpace(ci.Genre)) book.Genre = ci.Genre;
-                        if (!string.IsNullOrWhiteSpace(ci.Summary)) book.Description = ci.Summary;
-                        if (ci.Volume.HasValue) book.Volume = ci.Volume;
-                        if (double.TryParse(ci.Number, out var ch)) book.Chapter = ch;
-                        if (ci.Manga?.Equals("YesAndRightToLeft", StringComparison.OrdinalIgnoreCase) == true)
+                        using var stream = comicInfoEntry.Open();
+                        if (ComicInfoSerializer.Deserialize(stream) is ComicInfo ci)
                         {
-                            book.ReadingDirection = ReadingDirection.RightToLeft;
+                            if (!string.IsNullOrWhiteSpace(ci.Title)) book.Title = ci.Title;
+                            if (!string.IsNullOrWhiteSpace(ci.Series)) book.Series = ci.Series;
+                            if (!string.IsNullOrWhiteSpace(ci.Writer)) book.Author = ci.Writer;
+                            if (!string.IsNullOrWhiteSpace(ci.Penciller)) book.Artist = ci.Penciller;
+                            if (!string.IsNullOrWhiteSpace(ci.Publisher)) book.Publisher = ci.Publisher;
+                            if (!string.IsNullOrWhiteSpace(ci.Genre)) book.Genre = ci.Genre;
+                            if (!string.IsNullOrWhiteSpace(ci.Summary)) book.Description = ci.Summary;
+                            if (ci.Volume.HasValue) book.Volume = ci.Volume;
+                            if (double.TryParse(ci.Number, out var ch)) book.Chapter = ch;
+                            if (ci.Manga?.Equals("YesAndRightToLeft", StringComparison.OrdinalIgnoreCase) == true)
+                            {
+                                book.ReadingDirection = ReadingDirection.RightToLeft;
+                            }
                         }
                     }
-                }
 
-                // Contar páginas de imagen reales (mismo criterio que el motor de lectura)
-                int pageCount = archive.Entries.Count(e =>
-                    !e.FullName.Contains("..") &&
-                    ImageExtensions.Contains(Path.GetExtension(e.FullName)));
+                    // Contar páginas de imagen reales (mismo criterio que el motor de lectura)
+                    int pageCount = archive.Entries.Count(e =>
+                        !e.FullName.Contains("..") &&
+                        ImageExtensions.Contains(Path.GetExtension(e.FullName)));
 
-                if (pageCount > 0) book.TotalPages = pageCount;
+                    if (pageCount > 0) book.TotalPages = pageCount;
+                }, cancellationToken);
             }
             else if (book.Format == FormatType.Cbr || book.Format == FormatType.Cb7)
             {
                 // CBR/CB7: contar imágenes con SharpCompress (mismo criterio de imagen
                 // que el lector) para que TotalPages sea correcto desde el escaneo y no
                 // quede en 1 (lo que distorsionaría progreso y "completado").
-                int pageCount = CountArchiveImageEntries(book.FilePath, book.Format);
+                int pageCount = await Task.Run(() => CountArchiveImageEntries(book.FilePath, book.Format), cancellationToken);
                 if (pageCount > 0) book.TotalPages = pageCount;
             }
             // PDF: el conteo exacto de páginas exige el decodificador del lector
