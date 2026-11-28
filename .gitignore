@@ -44,6 +44,6 @@ run_app.ps1
 run_test.ps1
 p.png
 q.png
-*.scale-*.png
+/*.scale-*.png
 *_backup/
 
