@@ -70,8 +70,12 @@ public partial class MangaLibraryViewModel : ObservableObject
     private string _quickScanStatus = "Biblioteca local lista";
 
     public ObservableCollection<Book> Books { get; } = new();
+    public ObservableCollection<Book> HeroItems { get; } = new();
     public ObservableCollection<Book> ContinueReadingBooks { get; } = new();
     public ObservableCollection<Category> Categories { get; } = new();
+
+    [ObservableProperty]
+    private int _heroSelectedIndex;
 
     /// <summary>Coincidencias de texto OCR (búsqueda "En el contenido") para la consulta activa.</summary>
     public ObservableCollection<PageTextHit> ContentHits { get; } = new();
@@ -224,10 +228,22 @@ public partial class MangaLibraryViewModel : ObservableObject
             var snapshot = list.ToList();
             _ = Task.Run(() => AppServices.OnlineCoverSearch.EnqueueMissingCoversAsync(snapshot));
 
-            // Seleccionar libro destacado (último leído con progreso o el más reciente)
-            FeaturedBook = Books.OrderByDescending(b => b.LastRead).FirstOrDefault(b => b.ReadingPosition > 0)
-                           ?? Books.OrderByDescending(b => b.LastRead).FirstOrDefault()
-                           ?? Books.FirstOrDefault();
+            // Poblar carrusel Hero (hasta 5 mangas: en curso -> favoritos -> añadidos recientes)
+            var heroSource = Books
+                .Where(b => b.ReadingPosition > 0 && !b.IsCompleted)
+                .OrderByDescending(b => b.LastRead ?? DateTime.MinValue)
+                .Concat(Books.Where(b => b.IsFavorite).OrderByDescending(b => b.LastRead ?? DateTime.MinValue))
+                .Concat(Books.OrderByDescending(b => b.DateAdded))
+                .GroupBy(b => b.Id)
+                .Select(g => g.First())
+                .Take(5)
+                .ToList();
+
+            HeroItems.Clear();
+            foreach (var h in heroSource) HeroItems.Add(h);
+            HeroSelectedIndex = 0;
+
+            FeaturedBook = HeroItems.FirstOrDefault();
 
             // Continuar leyendo (títulos con progreso reciente)
             var activeReading = Books.Where(b => b.ReadingPosition > 0 && !b.IsCompleted)

@@ -11,11 +11,13 @@ namespace MangaReader.UI.Views;
 public sealed partial class MangaLibraryView : UserControl
 {
     public MangaLibraryViewModel ViewModel { get; }
+    private Common.HeroSliderController? _heroController;
 
     public MangaLibraryView()
     {
         InitializeComponent();
         ViewModel = new MangaLibraryViewModel();
+        SetupHero();
         Loaded += async (s, e) =>
         {
             await ViewModel.InitializeAsync();
@@ -28,12 +30,45 @@ public sealed partial class MangaLibraryView : UserControl
     {
         InitializeComponent();
         ViewModel = viewModel;
+        SetupHero();
         Loaded += async (s, e) =>
         {
             await ViewModel.InitializeAsync();
             ApplyLocalization();
         };
         Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
+    }
+
+    private void SetupHero()
+    {
+        _heroController = new Common.HeroSliderController(HeroFlip, HeroThumbnails);
+        ViewModel.HeroItems.CollectionChanged += (_, _) => _heroController.Rebuild(ViewModel.HeroItems);
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MangaLibraryViewModel.HeroSelectedIndex))
+                _heroController.OnSelectionChanged();
+        };
+    }
+
+    private void OnHeroPointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => _heroController?.SetAutoAdvance(false);
+    private void OnHeroPointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => _heroController?.SetAutoAdvance(true);
+
+    private void OnResumeFromHeroClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: Book book })
+            ViewModel.OpenBookCommand.Execute(book);
+    }
+
+    private void OnDetailFromHeroClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: Book book })
+            ViewModel.ShowDetail(book);
+    }
+
+    private void OnToggleFavoriteFromHeroClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: Book book })
+            _ = ViewModel.ToggleFavoriteCommand.ExecuteAsync(book);
     }
 
     private void ApplyLocalization()
@@ -51,8 +86,6 @@ public sealed partial class MangaLibraryView : UserControl
         if (ImportMangaBtnText != null) ImportMangaBtnText.Text = loc.IsSpanish ? "Importar manga / PDF" : "Import manga / PDF";
         if (ImportFolderBtnText != null) ImportFolderBtnText.Text = loc.IsSpanish ? "Importar carpeta" : "Import folder";
         if (NewCategoryBtnText != null) NewCategoryBtnText.Text = loc["MangaLib_NewCategory"];
-        if (FeaturedResumeText != null) FeaturedResumeText.Text = loc["Home_ResumeReading"];
-        if (FeaturedSessionBadge != null) FeaturedSessionBadge.Text = loc.IsSpanish ? "ÚLTIMA SESIÓN" : "LAST SESSION";
         if (StatusOfflineText != null) StatusOfflineText.Text = loc["MangaLib_OfflineStatus"];
         Bindings.Update();
     }
