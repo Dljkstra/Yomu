@@ -140,6 +140,32 @@
                     </Button.Flyout>
                 </Button>
 
+                <!-- Ambiente sonoro offline (solo libros) -->
+                <Button x:Name="BtnAmbient" ToolTipService.ToolTip="Ambiente sonoro de lectura (100% offline)">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon x:Name="AmbientIcon" Glyph="&#xE8D6;" FontSize="13" />
+                        <TextBlock x:Name="AmbientStatusText" Text="Ambiente" FontSize="12" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel Spacing="10" Width="230">
+                                <TextBlock x:Name="AmbientHeader" Text="Ambiente sonoro (Offline)" FontWeight="SemiBold" FontSize="13" />
+                                <ComboBox x:Name="AmbientPresetCombo" SelectedIndex="0" HorizontalAlignment="Stretch" SelectionChanged="OnAmbientPresetChanged">
+                                    <ComboBoxItem x:Name="AmbientOffItem" Content="Apagado" Tag="0" />
+                                    <ComboBoxItem x:Name="AmbientRainItem" Content="🌧️ Lluvia suave" Tag="1" />
+                                    <ComboBoxItem x:Name="AmbientFireItem" Content="🔥 Chimenea" Tag="2" />
+                                    <ComboBoxItem x:Name="AmbientForestItem" Content="🍃 Brisa / Bosque" Tag="3" />
+                                    <ComboBoxItem x:Name="AmbientFocusItem" Content="☕ Enfoque (Ruido cálido)" Tag="4" />
+                                </ComboBox>
+                                <StackPanel Spacing="4">
+                                    <TextBlock x:Name="AmbientVolumeLabel" Text="Volumen: 35%" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Slider x:Name="AmbientVolumeSlider" Minimum="0" Maximum="100" Value="35" ValueChanged="OnAmbientVolumeChanged" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
                 <!-- Tamaño de fuente -->
                 <Button Click="OnDecreaseFontSizeClicked" ToolTipService.ToolTip="Reducir fuente">
                     <TextBlock Text="A-" FontWeight="Bold" />

@@ -19,6 +19,7 @@ public sealed partial class EpubReaderView : UserControl
     private bool _isWebViewReady = false;
     private string? _pendingHtml;
     private Services.PcmAudioPlayer? _pcmPlayer;
+    private Services.AmbientAudioService? _ambientAudio;
     private CancellationTokenSource? _neuralTtsCts;
     private bool _neuralPaused;
 
@@ -90,6 +91,18 @@ public sealed partial class EpubReaderView : UserControl
 
         if (BtnPrevChapterText != null) BtnPrevChapterText.Text = isEs ? "Capítulo anterior" : "Previous chapter";
         if (BtnNextChapterText != null) BtnNextChapterText.Text = isEs ? "Capítulo siguiente" : "Next chapter";
+
+        if (BtnAmbient != null) ToolTipService.SetToolTip(BtnAmbient, isEs ? "Ambiente sonoro de lectura (100% offline)" : "Reading ambient soundscape (100% offline)");
+        if (AmbientStatusText != null && (_ambientAudio == null || !_ambientAudio.IsPlaying))
+            AmbientStatusText.Text = isEs ? "Ambiente" : "Ambient";
+        if (AmbientHeader != null) AmbientHeader.Text = isEs ? "Ambiente sonoro (Offline)" : "Ambient Sound (Offline)";
+        if (AmbientOffItem != null) AmbientOffItem.Content = isEs ? "Apagado" : "Off";
+        if (AmbientRainItem != null) AmbientRainItem.Content = isEs ? "🌧️ Lluvia suave" : "🌧️ Soft Rain";
+        if (AmbientFireItem != null) AmbientFireItem.Content = isEs ? "🔥 Chimenea" : "🔥 Fireplace";
+        if (AmbientForestItem != null) AmbientForestItem.Content = isEs ? "🍃 Brisa / Bosque" : "🍃 Forest Breeze";
+        if (AmbientFocusItem != null) AmbientFocusItem.Content = isEs ? "☕ Enfoque (Ruido cálido)" : "☕ Warm Focus";
+        if (AmbientVolumeLabel != null && AmbientVolumeSlider != null)
+            AmbientVolumeLabel.Text = isEs ? $"Volumen: {(int)AmbientVolumeSlider.Value}%" : $"Volume: {(int)AmbientVolumeSlider.Value}%";
 
         Bindings.Update();
     }
@@ -402,6 +415,50 @@ public sealed partial class EpubReaderView : UserControl
         _ = RunScript("window.clearTTSHighlight && window.clearTTSHighlight();");
     }
 
+    private async void OnAmbientPresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AmbientPresetCombo?.SelectedItem is ComboBoxItem item && item.Tag is string tagStr && int.TryParse(tagStr, out int val))
+        {
+            var preset = (Domain.Common.AmbientPreset)val;
+            _ambientAudio ??= new Services.AmbientAudioService();
+            await _ambientAudio.SetPresetAsync(preset);
+
+            bool isEs = Services.AppServices.Loc.IsSpanish;
+            bool active = preset != Domain.Common.AmbientPreset.Off;
+            if (AmbientIcon != null)
+            {
+                AmbientIcon.Foreground = active
+                    ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 185, 129))
+                    : new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 180, 180, 180));
+            }
+            if (AmbientStatusText != null)
+            {
+                AmbientStatusText.Text = active
+                    ? (isEs ? "Ambiente ON" : "Ambient ON")
+                    : (isEs ? "Ambiente" : "Ambient");
+            }
+        }
+    }
+
+    private void OnAmbientVolumeChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        _ambientAudio?.SetVolume(e.NewValue / 100.0);
+        if (AmbientVolumeLabel != null)
+        {
+            bool isEs = Services.AppServices.Loc.IsSpanish;
+            AmbientVolumeLabel.Text = isEs ? $"Volumen: {(int)e.NewValue}%" : $"Volume: {(int)e.NewValue}%";
+        }
+    }
+
+    private void StopAmbientAudio()
+    {
+        _ambientAudio?.Stop();
+        if (AmbientPresetCombo != null && AmbientPresetCombo.SelectedIndex != 0)
+        {
+            AmbientPresetCombo.SelectedIndex = 0;
+        }
+    }
+
     private async Task StartNeuralTtsAsync(string voiceId, double speed)
     {
         StopNeuralTts();
@@ -679,6 +736,7 @@ public sealed partial class EpubReaderView : UserControl
     private void OnCloseClicked(object sender, RoutedEventArgs e)
     {
         StopNeuralTts();
+        StopAmbientAudio();
         _ = RunScript("window.stopTTS && window.stopTTS();");
         if (MainWindow.Instance?.IsFullScreen == true)
         {
@@ -738,6 +796,7 @@ public sealed partial class EpubReaderView : UserControl
                 else
                 {
                     StopNeuralTts();
+                    StopAmbientAudio();
                     _ = RunScript("window.stopTTS && window.stopTTS();");
                     _ = ViewModel.CloseAsync();
                 }
