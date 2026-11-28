@@ -14,20 +14,44 @@
     <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img src="https://img.shields.io/badge/WinUI-3.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="WinUI 3" /></a>
     <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Tests-107%20Passed-brightgreen?style=for-the-badge" alt="107 Tests Passed" />
+    <img src="https://img.shields.io/badge/Tests-116%20Passed-brightgreen?style=for-the-badge" alt="116 Tests Passed" />
     <img src="https://img.shields.io/badge/Privacidad-100%25%20Offline-blue?style=for-the-badge" alt="100% Offline" />
   </p>
 
   <p>
+    <a href="#vista-previa">Vista Previa</a> •
     <a href="#características-principales">Características</a> •
     <a href="#formatos-compatibles">Formatos</a> •
-    <a href="#atajos-de-teclado">Atajos de Teclado</a> •
     <a href="MANUAL_USUARIO.md">Manual de Usuario</a> •
+    <a href="#atajos-de-teclado">Atajos</a> •
     <a href="#arquitectura-del-sistema">Arquitectura</a> •
     <a href="#compilación-y-despliegue">Compilación</a>
   </p>
 
+  <br />
+
+  <img src="docs/screenshots/home.jpg" alt="Yomu - Pantalla de Inicio y Carrusel Hero" width="100%" />
+
 </div>
+
+---
+
+## Vista Previa
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/home.jpg" alt="Inicio con Carrusel Hero y Resumen de Actividad" width="100%" />
+      <br />
+      <sub><b>Inicio unificado:</b> Carrusel Hero interactivo, acceso rápido y resumen de actividad.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/epub-reader.png" alt="Lector EPUB con Lectura en Voz Alta (TTS)" width="100%" />
+      <br />
+      <sub><b>Lector EPUB inmersivo:</b> Tipografía personalizable, resaltado activo y narración TTS offline.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -36,8 +60,8 @@
 <table>
   <thead>
     <tr>
-      <th width="35%">Módulo</th>
-      <th width="65%">Descripción Funcional</th>
+      <th width="34%">Módulo</th>
+      <th width="66%">Descripción Funcional</th>
     </tr>
   </thead>
   <tbody>
@@ -45,7 +69,7 @@
       <td><b>Biblioteca Dual Unificada</b></td>
       <td>
         Separación estricta y navegación optimizada para <b>Mangas/Cómics</b> y <b>Libros Digitales</b>.<br />
-        Incluye carrusel Hero ("Última Sesión"), sección "Continuar Leyendo" con arrastre por ratón, estadísticas semanales con racha diaria, categorización personalizada y colecciones inteligentes (<i>Todos, En curso, Favoritos, Terminados, Sin empezar, Casi terminados &gt;50%, Ocultos</i>).
+        Incluye carrusel Hero en Inicio, Manga y Libros, sección "Continuar Leyendo" con arrastre por ratón, estadísticas semanales con racha diaria, categorización personalizada y colecciones inteligentes (<i>Todos, En curso, Favoritos, Terminados, Sin empezar, Casi terminados &gt;50%, Ocultos</i>).
       </td>
     </tr>
     <tr>
@@ -59,13 +83,12 @@
       </td>
     </tr>
     <tr>
-      <td><b>Motor de Libros EPUB</b></td>
+      <td><b>Motor de Libros EPUB, TTS Neuronal y Ambiente Sonoro</b></td>
       <td>
-        • Parseo estructurado de especificaciones <b>EPUB 2 y EPUB 3</b> mediante <code>VersOne.Epub</code>.<br />
-        • Renderizado tipográfico avanzado basado en <b>WebView2</b> con temas Claro, Oscuro y Sepia.<br />
-        • Control total sobre tamaño de tipografía, interlineado, márgenes y fuentes tipográficas del sistema.<br />
-        • Tabla de contenidos (TOC) interactiva, resaltados de texto, marcadores y notas al pie.<br />
-        • Lectura en voz alta nativa mediante <b>Windows SpeechSynthesizer (TTS)</b> sin APIs de pago.
+        • Parseo estructurado de especificaciones <b>EPUB 2 y EPUB 3</b> mediante <code>VersOne.Epub</code> con renderizado en <b>WebView2</b> (temas Claro, Oscuro y Sepia).<br />
+        • Control total de tipografía, interlineado, márgenes, tabla de contenidos (TOC) interactiva, resaltados, marcadores y notas.<br />
+        • <b>Voces neuronales 100% offline</b> integradas con <code>Sherpa-ONNX</code> + modelos Piper (<i>Dave, Claude, Daniela, Lessac</i>) y respaldo nativo de Windows SpeechSynthesizer.<br />
+        • <b>Ambiente Sonoro Offline</b> integrado para lectura de libros (<i>Lluvia suave, Chimenea, Brisa / Bosque, Enfoque</i>) con síntesis procedural sin archivos externos ni conexión.
       </td>
     </tr>
     <tr>
@@ -135,7 +158,7 @@
       <td>Libro Electrónico</td>
       <td><code>.epub</code> (EPUB 2 / EPUB 3)</td>
       <td>Metadatos completos (Autor, Título, Sinopsis, Editorial)</td>
-      <td>Motor WebView2, temas Claro/Oscuro/Sepia, TTS nativo</td>
+      <td>Motor WebView2, temas Claro/Oscuro/Sepia, TTS neuronal y ambiente sonoro</td>
     </tr>
   </tbody>
 </table>
@@ -143,6 +166,11 @@
 ---
 
 ## Atajos de Teclado
+
+<details>
+<summary><b>Ver tabla completa de atajos de teclado (Manga y Libros EPUB)</b></summary>
+
+<br />
 
 <table>
   <thead>
@@ -191,11 +219,18 @@
   </tbody>
 </table>
 
+</details>
+
 ---
 
 ## Arquitectura del Sistema
 
-El proyecto sigue los principios de **Clean Architecture** (Arquitectura Limpia) con separación estricta de responsabilidades en cuatro capas:
+<details>
+<summary><b>Ver diagrama de capas (Clean Architecture) y detalle técnico</b></summary>
+
+<br />
+
+El proyecto sigue los principios de **Clean Architecture** con separación estricta de responsabilidades en cuatro capas:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -205,7 +240,8 @@ El proyecto sigue los principios de **Clean Architecture** (Arquitectura Limpia)
                                │
 ┌──────────────────────────────▼───────────────────────────────┐
 │                    MangaReader.Engines                       │
-│    EpubReaderEngine (WebView2)  •  MangaReaderEngine (LRU)   │
+│  EpubReaderEngine (WebView2) • MangaReaderEngine (LRU)       │
+│  SherpaOnnxTtsEngine • AmbientSoundscapeService (PCM)        │
 └──────────────────────────────┬───────────────────────────────┘
                                │
 ┌──────────────────────────────▼───────────────────────────────┐
@@ -241,8 +277,8 @@ El proyecto sigue los principios de **Clean Architecture** (Arquitectura Limpia)
     </tr>
     <tr>
       <td><b>MangaReader.Engines</b></td>
-      <td><code>VersOne.Epub</code>, <code>Microsoft.Web.WebView2</code></td>
-      <td>Lógica de procesamiento de lectura, extracción de páginas de cómic con caché en memoria y renderizado de texto enriquecido para libros.</td>
+      <td><code>VersOne.Epub</code>, <code>Microsoft.Web.WebView2</code>, <code>Sherpa-ONNX</code></td>
+      <td>Extracción de páginas de cómic con caché en memoria, renderizado EPUB, síntesis de voz neuronal offline y mezcla de ambiente sonoro PCM.</td>
     </tr>
     <tr>
       <td><b>MangaReader.UI</b></td>
@@ -252,10 +288,12 @@ El proyecto sigue los principios de **Clean Architecture** (Arquitectura Limpia)
     <tr>
       <td><b>MangaReader.Tests</b></td>
       <td>xUnit, .NET 10</td>
-      <td>Suite automatizada de 107 pruebas unitarias y de integración que cubren repositorios, estadísticas, recorte por píxeles, ordenamiento natural, normalización y motores de extracción.</td>
+      <td>Suite automatizada de 116 pruebas unitarias y de integración que cubren repositorios, estadísticas, recorte por píxeles, ordenamiento natural, normalización, motores de extracción y síntesis sonora.</td>
     </tr>
   </tbody>
 </table>
+
+</details>
 
 ---
 
