@@ -58,6 +58,13 @@ public sealed class AmbientAudioService : IDisposable
 
             var source = MediaSource.CreateFromStream(stream, "audio/wav");
 
+            if (_disposed || _currentPreset != preset)
+            {
+                source.Dispose();
+                stream.Dispose();
+                return;
+            }
+
             _player ??= new MediaPlayer { IsLoopingEnabled = true };
             _stream = stream;
             _source = source;

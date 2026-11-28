@@ -29,7 +29,8 @@ public sealed partial class EpubReaderView : UserControl
         ViewModel = new EpubReaderViewModel();
         WireViewModel();
         Loaded += (s, e) => ApplyLocalization();
-        Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
+        Unloaded += OnViewUnloaded;
+        Services.AppServices.Loc.LanguageChanged += OnLanguageChanged;
     }
 
     public EpubReaderView(EpubReaderViewModel viewModel)
@@ -38,7 +39,21 @@ public sealed partial class EpubReaderView : UserControl
         ViewModel = viewModel;
         WireViewModel();
         Loaded += (s, e) => ApplyLocalization();
-        Services.AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
+        Unloaded += OnViewUnloaded;
+        Services.AppServices.Loc.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    private void OnViewUnloaded(object sender, RoutedEventArgs e)
+    {
+        Services.AppServices.Loc.LanguageChanged -= OnLanguageChanged;
+        StopNeuralTts();
+        StopAmbientAudio();
+        _ambientAudio?.Dispose();
+        _ambientAudio = null;
+        _pcmPlayer?.Dispose();
+        _pcmPlayer = null;
     }
 
     private void ApplyLocalization()
