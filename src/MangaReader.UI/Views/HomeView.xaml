@@ -42,25 +42,14 @@
                                         </Border.Background>
                                     </Border>
 
-                                    <!-- Portada nítida completa a la derecha (encima de las miniaturas) -->
-                                    <Border Width="144" Height="216" CornerRadius="10"
-                                            HorizontalAlignment="Right" VerticalAlignment="Center"
-                                            Margin="0,0,36,28"
-                                            BorderBrush="#40FFFFFF" BorderThickness="1.5"
-                                            Background="{x:Bind Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}">
-                                        <Grid>
-                                            <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}"
-                                                   Stretch="UniformToFill" />
-                                            <Border Background="#B3000000" CornerRadius="4" Padding="6,2"
-                                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
-                                                <TextBlock Text="{x:Bind Format, Mode=OneWay, Converter={StaticResource FormatToBadge}}"
-                                                           FontSize="9" FontWeight="Bold" Foreground="White" />
-                                            </Border>
-                                        </Grid>
-                                    </Border>
+                                    <!-- Contenido en 2 columnas para que texto y portada nunca se superpongan -->
+                                    <Grid Padding="34,24,36,24" ColumnSpacing="24">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
 
-                                    <!-- Contenido -->
-                                    <Grid Padding="34,28" VerticalAlignment="Center" MaxWidth="640" HorizontalAlignment="Left">
+                                        <Grid Grid.Column="0" VerticalAlignment="Center" MaxWidth="640" HorizontalAlignment="Left">
                                         <StackPanel Spacing="12" VerticalAlignment="Center">
                                             <!-- Badges superiores -->
                                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -135,6 +124,23 @@
                                                 </Button>
                                             </StackPanel>
                                         </StackPanel>
+                                        </Grid>
+
+                                        <!-- Portada nítida completa a la derecha (encima de las miniaturas) -->
+                                        <Border Grid.Column="1" Width="140" Height="210" CornerRadius="10"
+                                                VerticalAlignment="Center" Margin="0,0,0,34"
+                                                BorderBrush="#40FFFFFF" BorderThickness="1.5"
+                                                Background="{x:Bind Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}">
+                                            <Grid>
+                                                <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}"
+                                                       Stretch="UniformToFill" />
+                                                <Border Background="#B3000000" CornerRadius="4" Padding="6,2"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
+                                                    <TextBlock Text="{x:Bind Format, Mode=OneWay, Converter={StaticResource FormatToBadge}}"
+                                                               FontSize="9" FontWeight="Bold" Foreground="White" />
+                                                </Border>
+                                            </Grid>
+                                        </Border>
                                     </Grid>
                                 </Grid>
                             </DataTemplate>
