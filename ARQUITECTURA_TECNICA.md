@@ -1,11 +1,11 @@
 # Documento de Arquitectura y Especificación Técnica
-## Stitch Reader — Lector y Organizador de Manga, Cómics y Libros EPUB para Windows
+## Yomu — Lector y Organizador de Manga, Cómics y Libros EPUB para Windows
 
 ---
 
 ## 1. Visión General del Sistema y Ficha Técnica
 
-**Stitch Reader** es una aplicación nativa de alto rendimiento para el sistema operativo Windows, orientada a la organización y lectura local de mangas, cómics occidentales y libros digitales en formato EPUB. El sistema está diseñado bajo una filosofía **100% Offline-First**, garantizando la privacidad absoluta del usuario al no depender de servicios externos, servidores intermedios, microservicios remotos ni telemetría.
+**Yomu** es una aplicación nativa de alto rendimiento para el sistema operativo Windows, orientada a la organización y lectura local de mangas, cómics occidentales y libros digitales en formato EPUB. El sistema está diseñado bajo una filosofía **100% Offline-First**, garantizando la privacidad absoluta del usuario al no depender de servicios externos, servidores intermedios, microservicios remotos ni telemetría.
 
 ### Ficha Técnica
 | Atributo | Detalle |
@@ -152,14 +152,14 @@ Los archivos comprimidos con nombres como `1.jpg`, `2.jpg`, `10.jpg` se ordenan 
 
 ### 3.4. `MangaReader.UI` (Capa de Presentación WinUI 3)
 
-La interfaz gráfica replica con fidelidad milimétrica el diseño del sistema **Stitch Reader**:
+La interfaz gráfica implementa el diseño nativo de **Yomu**:
 
 #### A. Componentes y Vistas
 - **`MainWindow.xaml` / `.cs`**:
   - Ventana Win32 nativa (`WinUIDesktopWin32WindowClass`) configurada a 1380x880 centrada en la pantalla primaria.
   - Control de foco y visibilidad mediante llamadas directas a Win32 `ShowWindow` y `SetForegroundWindow`.
 - **`MainPage.xaml` / `.cs`**:
-  - Barra superior con identidad Stitch Reader, caja de búsqueda global, selector de secciones (*Mangas* / *Libros*), botón de sugerencias inteligentes, selector de tema visual y acceso directo a Ajustes.
+  - Barra superior con identidad **Yomu**, caja de búsqueda global, selector de secciones (*Mangas* / *Libros*), botón de sugerencias inteligentes, selector de tema visual y acceso directo a Ajustes.
   - `NavigationView` lateral colapsable con accesos a Biblioteca, Lector Manga, Lector EPUB, Carpetas y Ajustes.
   - Contenedor de vistas principales (`MangaLibraryView`, `BookLibraryView`, `SettingsView`) y visores superpuestos a pantalla completa (`MangaReaderView`, `EpubReaderView`).
 - **`MangaLibraryView.xaml` / `MangaLibraryViewModel.cs`**:
@@ -323,4 +323,3 @@ dotnet publish src/MangaReader.UI/MangaReader.UI.csproj -c Release -r win-x64 --
 # Iniciar la aplicación directamente desde PowerShell
 Start-Process "src\MangaReader.UI\bin\Release\net10.0-windows10.0.26100.0\win-x64\MangaReader.UI.exe"
 ```
-O hacer doble clic en el acceso directo del escritorio: `C:\Users\USER\Desktop\Stitch Reader.lnk`.
