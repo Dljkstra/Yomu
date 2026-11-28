@@ -96,7 +96,7 @@ public class CoverService : ICoverService
                         // Algunas portadas son páginas legales: probar las 3 primeras
                         for (int p = 0; p < 3 && (coverBytes == null || coverBytes.Length == 0); p++)
                         {
-                            coverBytes = await _pdfRenderer.RenderPageBytesAsync(book.FilePath, p, targetWidth: 400, cancellationToken);
+                            coverBytes = await _pdfRenderer.RenderPageBytesAsync(book.FilePath, p, targetWidth: 600, cancellationToken);
                         }
                     }
                     break;

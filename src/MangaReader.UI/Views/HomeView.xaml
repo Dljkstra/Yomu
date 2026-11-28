@@ -27,19 +27,36 @@
                                 <Grid CornerRadius="16">
                                     <!-- Fondo: portada difuminada a sangre (o degradado del título si no hay) -->
                                     <Border CornerRadius="16" Background="{x:Bind Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}">
-                                        <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}"
-                                               Stretch="UniformToFill" />
+                                        <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource BackdropBlurSource}}"
+                                               Stretch="UniformToFill" Opacity="0.85" />
                                     </Border>
                                     <!-- Velo de legibilidad -->
                                     <Border CornerRadius="16">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                <GradientStop Color="#F20C0E12" Offset="0.0" />
-                                                <GradientStop Color="#D90C0E12" Offset="0.45" />
-                                                <GradientStop Color="#660C0E12" Offset="0.8" />
-                                                <GradientStop Color="#220C0E12" Offset="1.0" />
+                                                <GradientStop Color="#EE0C0E12" Offset="0.0" />
+                                                <GradientStop Color="#CC0C0E12" Offset="0.50" />
+                                                <GradientStop Color="#880C0E12" Offset="0.85" />
+                                                <GradientStop Color="#550C0E12" Offset="1.0" />
                                             </LinearGradientBrush>
                                         </Border.Background>
+                                    </Border>
+
+                                    <!-- Portada nítida completa a la derecha (encima de las miniaturas) -->
+                                    <Border Width="144" Height="216" CornerRadius="10"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Margin="0,0,36,28"
+                                            BorderBrush="#40FFFFFF" BorderThickness="1.5"
+                                            Background="{x:Bind Title, Mode=OneWay, Converter={StaticResource TitleToCoverBrush}}">
+                                        <Grid>
+                                            <Image Source="{x:Bind CoverPath, Mode=OneWay, Converter={StaticResource PathToImageSourceConverter}}"
+                                                   Stretch="UniformToFill" />
+                                            <Border Background="#B3000000" CornerRadius="4" Padding="6,2"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
+                                                <TextBlock Text="{x:Bind Format, Mode=OneWay, Converter={StaticResource FormatToBadge}}"
+                                                           FontSize="9" FontWeight="Bold" Foreground="White" />
+                                            </Border>
+                                        </Grid>
                                     </Border>
 
                                     <!-- Contenido -->
