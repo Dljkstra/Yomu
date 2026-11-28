@@ -353,7 +353,7 @@ dotnet build src/MangaReader.UI/MangaReader.UI.csproj -c Release `
 
 - **Bugs y sugerencias desde GitHub:** Abre un ticket en [**GitHub Issues**](https://github.com/d1jkstra/Yomu/issues).
 - **Desde la aplicación:** Haz clic en **`Sugerencias y Bugs`** en la barra superior o ve a **Configuración** y pulsa **`Enviar correo`** para generar un informe de diagnóstico técnico prellenado (versión de Windows, uso de memoria, arquitectura y configuración activa).
-- **Privacidad y Microsoft Store:** Consulta la [**Política de Privacidad**](PRIVACY_POLICY.md) (100% offline, cero telemetría) y la [**Guía de Publicación MSIX**](PUBLICACION_MSIX.md).
+- **Privacidad y Microsoft Store:** Consulta la [**Política de Privacidad**](PRIVACY_POLICY.md) (100% offline, cero telemetría).
 
 ---
 
