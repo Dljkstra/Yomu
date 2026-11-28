@@ -21,9 +21,9 @@
             <Border Visibility="{x:Bind ViewModel.ShowFeaturedBanner, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                     CornerRadius="14" Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" BorderThickness="1">
                 <Grid>
-                    <!-- Fondo ambiental sutil difuminado -->
+                    <!-- Fondo ambiental sutil difuminado (altura acotada para no estirar el banner) -->
                     <Image Source="{x:Bind ViewModel.FeaturedBook.CoverPath, Mode=OneWay, Converter={StaticResource BackdropBlurSource}}"
-                           Stretch="UniformToFill" Opacity="0.18" />
+                           Height="228" VerticalAlignment="Center" Stretch="UniformToFill" Opacity="0.16" />
                     <Grid ColumnSpacing="24" Padding="28,24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
