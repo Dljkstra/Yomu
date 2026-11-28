@@ -39,12 +39,12 @@
 ## Descargar e Instalar
 
 <p>
-  <a href="https://github.com/d1jkstra/Yomu/releases/latest">
+  <a href="https://github.com/Dljkstra/Yomu/releases/latest">
     <img src="https://img.shields.io/badge/Descargar%20Última%20Versión-Windows%20x64%20(.msix)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar Yomu para Windows" />
   </a>
 </p>
 
-1. Descarga el instalador **`.msix`** / **`.msixbundle`** desde la sección oficial de [**GitHub Releases**](https://github.com/d1jkstra/Yomu/releases/latest).
+1. Descarga el instalador **`.msix`** / **`.msixbundle`** desde la sección oficial de [**GitHub Releases**](https://github.com/Dljkstra/Yomu/releases/latest).
 2. Haz doble clic en el paquete descargado (o ejecuta `Install.ps1` incluido en el paquete si usas firma de desarrollo local) para instalar **Yomu** en **Windows 10 (1809+) / Windows 11**.
 3. Consulta el [**Manual de Usuario**](MANUAL_USUARIO.md) para ver todas las funciones de lectura, TTS neuronal, ambiente sonoro y atajos.
 
@@ -323,7 +323,7 @@ El proyecto sigue los principios de **Clean Architecture** con separación estri
 
 ```powershell
 # 1. Clonar el repositorio
-git clone https://github.com/d1jkstra/Yomu.git
+git clone https://github.com/Dljkstra/Yomu.git
 cd Yomu
 
 # 2. Restaurar dependencias y compilar la solución en Release
@@ -351,7 +351,7 @@ dotnet build src/MangaReader.UI/MangaReader.UI.csproj -c Release `
 
 ## Soporte, Reporte de Errores y Privacidad
 
-- **Bugs y sugerencias desde GitHub:** Abre un ticket en [**GitHub Issues**](https://github.com/d1jkstra/Yomu/issues).
+- **Bugs y sugerencias desde GitHub:** Abre un ticket en [**GitHub Issues**](https://github.com/Dljkstra/Yomu/issues).
 - **Desde la aplicación:** Haz clic en **`Sugerencias y Bugs`** en la barra superior o ve a **Configuración** y pulsa **`Enviar correo`** para generar un informe de diagnóstico técnico prellenado (versión de Windows, uso de memoria, arquitectura y configuración activa).
 - **Privacidad y Microsoft Store:** Consulta la [**Política de Privacidad**](PRIVACY_POLICY.md) (100% offline, cero telemetría).
 
