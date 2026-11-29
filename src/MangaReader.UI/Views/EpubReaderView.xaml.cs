@@ -938,4 +938,16 @@ public sealed partial class EpubReaderView : UserControl
         Clipboard.SetContent(package);
         Clipboard.Flush();
     }
+
+    private void OnTopBarSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var compact = e.NewSize.Width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+        if (BtnTocText != null) BtnTocText.Visibility = compact;
+        if (BtnAnnotationsText != null) BtnAnnotationsText.Visibility = compact;
+        if (TtsStatusText != null) TtsStatusText.Visibility = compact;
+        if (AmbientStatusText != null) AmbientStatusText.Visibility = compact;
+
+        if (BtnLibraryText != null)
+            BtnLibraryText.Visibility = e.NewSize.Width < 760 ? Visibility.Collapsed : Visibility.Visible;
+    }
 }

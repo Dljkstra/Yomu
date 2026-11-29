@@ -17,7 +17,8 @@
         </Grid.RowDefinitions>
 
         <!-- Barra Superior -->
-        <Grid Grid.Row="0" Padding="16,8" ColumnSpacing="12" Background="{ThemeResource LayerFillColorDefaultBrush}"
+        <Grid Grid.Row="0" Padding="16,8" ColumnSpacing="12" SizeChanged="OnTopBarSizeChanged"
+              Background="{ThemeResource LayerFillColorDefaultBrush}"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
