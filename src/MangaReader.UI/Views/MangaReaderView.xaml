@@ -95,24 +95,31 @@
         </Grid>
 
         <!-- HUD Superior: Botón Volver, Título, dirección, modo y pantalla completa -->
-        <Grid VerticalAlignment="Top" Padding="16,12" Background="#D9141414"
+        <Grid VerticalAlignment="Top" Padding="16,12" ColumnSpacing="12" Background="#D9141414"
               Visibility="{x:Bind ViewModel.IsHudVisible, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
             <!-- Botón Volver a la Biblioteca a la izquierda -->
-            <Button HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnCloseClicked">
+            <Button Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnCloseClicked">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE72B;" FontSize="14" />
                     <TextBlock x:Name="BtnLibraryText" Text="Biblioteca" />
                 </StackPanel>
             </Button>
 
-            <!-- Título centrado de forma absoluta en el 50% de la pantalla -->
-            <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-                       FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Foreground="White" TextTrimming="CharacterEllipsis" MaxLines="1"
-                       MaxWidth="520" TextAlignment="Center" />
+            <!-- Título en columna flexible para evitar solapamientos -->
+            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                       FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                       MinWidth="0" Foreground="White" TextTrimming="CharacterEllipsis" MaxLines="1"
+                       MaxWidth="520" TextAlignment="Center"
+                       ToolTipService.ToolTip="{x:Bind ViewModel.Title, Mode=OneWay}" />
 
             <!-- Opciones y herramientas alineadas a la derecha -->
-            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
                 <ToggleButton x:Name="BtnToggleSearch" IsChecked="{x:Bind ViewModel.IsSearchOpen, Mode=TwoWay}"
                               Visibility="{x:Bind Vis(ViewModel.OcrAvailable), Mode=OneTime}"
                               ToolTipService.ToolTip="Buscar en el contenido (Ctrl+F)">

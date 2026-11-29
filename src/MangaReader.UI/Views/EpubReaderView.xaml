@@ -17,18 +17,25 @@
         </Grid.RowDefinitions>
 
         <!-- Barra Superior -->
-        <Grid Grid.Row="0" Padding="16,8" Background="{ThemeResource LayerFillColorDefaultBrush}"
+        <Grid Grid.Row="0" Padding="16,8" ColumnSpacing="12" Background="{ThemeResource LayerFillColorDefaultBrush}"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
             <!-- Botón Volver a la Biblioteca a la izquierda -->
-            <Button HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnCloseClicked">
+            <Button Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center" Click="OnCloseClicked">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE72B;" FontSize="14" />
                     <TextBlock x:Name="BtnLibraryText" Text="Biblioteca" />
                 </StackPanel>
             </Button>
 
-            <!-- Título y autor centrados de forma absoluta en el 50% de la pantalla -->
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+            <!-- Título y autor en columna flexible para evitar solapamientos -->
+            <StackPanel Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" MinWidth="0" MaxWidth="440"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.Title, Mode=OneWay}">
                 <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" FontWeight="SemiBold" FontSize="14"
                            TextTrimming="CharacterEllipsis" MaxLines="1" HorizontalAlignment="Center" TextAlignment="Center" />
                 <TextBlock Text="{x:Bind ViewModel.Author, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -36,7 +43,7 @@
             </StackPanel>
 
             <!-- Herramientas y opciones alineadas a la derecha -->
-            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
                 <!-- Tabla de Contenidos -->
                 <Button>
                     <StackPanel Orientation="Horizontal" Spacing="6">
