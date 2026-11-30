@@ -65,6 +65,10 @@ public sealed class GoogleDriveService : IGoogleDriveService
 
         var input = urlOrId.Trim();
 
+        // Un enlace /file/d/{id} apunta a un archivo individual, no a una carpeta.
+        if (input.Contains("/file/d/", StringComparison.OrdinalIgnoreCase))
+            return false;
+
         // ID en crudo (25+ caracteres alfanuméricos con - y _)
         if (Regex.IsMatch(input, "^[A-Za-z0-9_-]{20,}$"))
         {
@@ -72,11 +76,26 @@ public sealed class GoogleDriveService : IGoogleDriveService
             return true;
         }
 
-        // /folders/{id}  |  ?id={id}  |  embeddedfolderview?id={id}  |  /d/{id}/
-        var m = Regex.Match(input, @"(?:folders/|[?&]id=|/d/)([A-Za-z0-9_-]{20,})");
+        // /folders/{id}  |  ?id={id}  |  embeddedfolderview?id={id}
+        var m = Regex.Match(input, @"(?:folders/|[?&]id=)([A-Za-z0-9_-]{20,})");
         if (m.Success)
         {
             folderId = m.Groups[1].Value;
+            return true;
+        }
+
+        return false;
+    }
+
+    public bool TryExtractFileId(string url, out string fileId)
+    {
+        fileId = string.Empty;
+        if (string.IsNullOrWhiteSpace(url)) return false;
+
+        var m = Regex.Match(url.Trim(), @"/file/d/([A-Za-z0-9_-]{20,})");
+        if (m.Success)
+        {
+            fileId = m.Groups[1].Value;
             return true;
         }
 
@@ -88,6 +107,48 @@ public sealed class GoogleDriveService : IGoogleDriveService
         var url = $"https://drive.google.com/embeddedfolderview?id={Uri.EscapeDataString(folderId)}";
         string html = await GetStringAsync(url, cancellationToken);
         return ParseFolderHtml(html);
+    }
+
+    public async Task<DriveNode?> GetSingleFileAsync(string fileId, CancellationToken cancellationToken = default)
+    {
+        var url = $"https://drive.google.com/file/d/{Uri.EscapeDataString(fileId)}/view";
+        string html = await GetStringAsync(url, cancellationToken);
+        return ParseSingleFileHtml(fileId, html);
+    }
+
+    public static DriveNode ParseSingleFileHtml(string fileId, string html)
+    {
+        string rawTitle = string.Empty;
+        var titleMatch = Regex.Match(html ?? string.Empty, @"<title>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        if (titleMatch.Success)
+        {
+            rawTitle = WebUtility.HtmlDecode(titleMatch.Groups[1].Value).Trim();
+        }
+
+        const string driveSuffix = " - Google Drive";
+        if (rawTitle.EndsWith(driveSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            rawTitle = rawTitle.Substring(0, rawTitle.Length - driveSuffix.Length).Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(rawTitle) ||
+            rawTitle.Equals("Google Drive", StringComparison.OrdinalIgnoreCase))
+        {
+            rawTitle = fileId;
+        }
+
+        string ext = Path.GetExtension(rawTitle).ToLowerInvariant();
+        bool isImage = ext.Length > 0 && ImageExtensions.Contains(ext);
+        bool supported = !isImage && (ext.Length == 0 || DocumentExtensions.Contains(ext));
+
+        return new DriveNode
+        {
+            Id = fileId,
+            Name = rawTitle,
+            Kind = DriveNodeKind.File,
+            Extension = ext,
+            IsSupportedDocument = supported
+        };
     }
 
     private static List<DriveNode> ParseFolderHtml(string html)

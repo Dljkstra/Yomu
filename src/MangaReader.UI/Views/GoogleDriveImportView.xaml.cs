@@ -55,6 +55,13 @@ public sealed partial class GoogleDriveImportView : UserControl
             return;
         }
 
+        if (AppServices.GoogleDrive.TryExtractFileId(input, out var fileId))
+        {
+            _trail.Clear();
+            await LoadSingleFileAsync(fileId);
+            return;
+        }
+
         if (!AppServices.GoogleDrive.TryExtractFolderId(input, out var folderId))
         {
             ShowStatus(loc["Drive_InvalidUrl"]);
@@ -64,6 +71,44 @@ public sealed partial class GoogleDriveImportView : UserControl
         _trail.Clear();
         _trail.Add((folderId, loc["Drive_Root"]));
         await LoadCurrentFolderAsync();
+    }
+
+    private async Task LoadSingleFileAsync(string fileId)
+    {
+        _navCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _navCts = cts;
+        var token = cts.Token;
+
+        SetBusy(true);
+        ClearStatus();
+        try
+        {
+            var node = await AppServices.GoogleDrive.GetSingleFileAsync(fileId, token);
+            _rows.Clear();
+            BreadcrumbBar.Visibility = Visibility.Collapsed;
+
+            if (node != null)
+            {
+                _rows.Add(new DriveRowVm(node));
+            }
+            else
+            {
+                ShowStatus("No se pudo acceder al archivo o no es público.");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // navegación rápida: ignorar
+        }
+        catch (Exception ex)
+        {
+            ShowStatus("Error al leer el archivo: " + ex.Message);
+        }
+        finally
+        {
+            if (_navCts == cts) SetBusy(false);
+        }
     }
 
     private async void OnOpenFolderClick(object sender, RoutedEventArgs e)

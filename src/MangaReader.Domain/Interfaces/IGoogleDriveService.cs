@@ -15,8 +15,16 @@ public interface IGoogleDriveService
     /// </summary>
     bool TryExtractFolderId(string urlOrId, out string folderId);
 
+    /// <summary>
+    /// Extrae el ID de archivo de un enlace directo público (/file/d/{id}/...).
+    /// </summary>
+    bool TryExtractFileId(string url, out string fileId);
+
     /// <summary>Lista las entradas directas (carpetas e archivos) de una carpeta pública.</summary>
     Task<List<DriveNode>> ListFolderAsync(string folderId, CancellationToken cancellationToken = default);
+
+    /// <summary>Obtiene los metadatos básicos de un archivo público individual por su ID.</summary>
+    Task<DriveNode?> GetSingleFileAsync(string fileId, CancellationToken cancellationToken = default);
 
     /// <summary>URL de miniatura pública del archivo (usable en un Image); null si no aplica.</summary>
     string? GetThumbnailUrl(string fileId, int width = 400);

@@ -35,7 +35,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="LinkBox" Grid.Column="0"
-                         PlaceholderText="https://drive.google.com/drive/folders/..."
+                         PlaceholderText="https://drive.google.com/drive/folders/... o /file/d/..."
                          Background="{ThemeResource AppSubtleBackgroundBrush}"
                          Foreground="{ThemeResource AppTextPrimaryBrush}"
                          BorderBrush="{ThemeResource AppCardBorderBrush}" />

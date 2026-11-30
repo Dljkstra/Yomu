@@ -175,7 +175,7 @@ public sealed class LocalizationService
 
         // Importador Google Drive / GoogleDriveImportView
         ["Drive_Title"] = "Importar desde Google Drive",
-        ["Drive_Desc"] = "Pega el enlace de una carpeta pública de Drive. Podrás navegar por sus subcarpetas y descargar un libro a la vez (título + portada).",
+        ["Drive_Desc"] = "Pega el enlace de una carpeta pública o de un archivo individual de Drive (.epub, .pdf, .cbz, .cbr).",
         ["Drive_Analyze"] = "Analizar",
         ["Drive_Analyzing"] = "Analizando carpeta...",
         ["Drive_Download"] = "Descargar",
@@ -393,7 +393,7 @@ public sealed class LocalizationService
 
         // Importador Google Drive / GoogleDriveImportView
         ["Drive_Title"] = "Import from Google Drive",
-        ["Drive_Desc"] = "Paste the link to a public Google Drive folder. You can browse its subfolders and download one book at a time (title + cover).",
+        ["Drive_Desc"] = "Paste the link to a public Google Drive folder or single file (.epub, .pdf, .cbz, .cbr).",
         ["Drive_Analyze"] = "Analyze",
         ["Drive_Analyzing"] = "Analyzing folder...",
         ["Drive_Download"] = "Download",
