@@ -20,6 +20,12 @@
   </p>
 
   <p>
+    <a href="https://apps.microsoft.com/detail/9MXLR5SR5P30?hl=es-es&gl=US&ocid=pdpshare">
+      <img src="https://img.shields.io/badge/Available%20on-Microsoft%20Store-0078D4?style=for-the-badge&logo=microsoft&logoColor=white" height="40" alt="Available on Microsoft Store" />
+    </a>
+  </p>
+
+  <p>
     <a href="#descargar-e-instalar">Descargar</a> •
     <a href="#vista-previa">Vista Previa</a> •
     <a href="#características-principales">Características</a> •
@@ -41,7 +47,7 @@
 
 <p>
   <a href="https://apps.microsoft.com/detail/9MXLR5SR5P30?hl=es-es&gl=US&ocid=pdpshare">
-    <img src="https://get.microsoft.com/images/es-es%20dark.svg" width="200" alt="Descárgalo en Microsoft Store" />
+    <img src="https://img.shields.io/badge/Available%20on-Microsoft%20Store-0078D4?style=for-the-badge&logo=microsoft&logoColor=white" alt="Available on Microsoft Store" />
   </a>
   &nbsp;&nbsp;
   <a href="https://github.com/Dljkstra/Yomu/releases/latest">
