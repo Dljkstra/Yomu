@@ -10,11 +10,12 @@
   </p>
 
   <p>
+    <a href="https://apps.microsoft.com/detail/9MXLR5SR5P30?hl=es-es&gl=US&ocid=pdpshare"><img src="https://img.shields.io/badge/Microsoft%20Store-Disponible-0078D4?style=for-the-badge&logo=microsoft&logoColor=white" alt="Disponible en Microsoft Store" /></a>
     <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
     <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img src="https://img.shields.io/badge/WinUI-3.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="WinUI 3" /></a>
     <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Tests-116%20Passed-brightgreen?style=for-the-badge" alt="116 Tests Passed" />
+    <img src="https://img.shields.io/badge/Tests-121%20Passed-brightgreen?style=for-the-badge" alt="121 Tests Passed" />
     <img src="https://img.shields.io/badge/Privacidad-100%25%20Offline-blue?style=for-the-badge" alt="100% Offline" />
   </p>
 
@@ -39,14 +40,18 @@
 ## Descargar e Instalar
 
 <p>
+  <a href="https://apps.microsoft.com/detail/9MXLR5SR5P30?hl=es-es&gl=US&ocid=pdpshare">
+    <img src="https://get.microsoft.com/images/es-es%20dark.svg" width="200" alt="Descárgalo en Microsoft Store" />
+  </a>
+  &nbsp;&nbsp;
   <a href="https://github.com/Dljkstra/Yomu/releases/latest">
-    <img src="https://img.shields.io/badge/Descargar%20Última%20Versión-Windows%20x64%20(.msix)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar Yomu para Windows" />
+    <img src="https://img.shields.io/badge/GitHub%20Releases-Windows%20x64%20(.zip)-24292F?style=for-the-badge&logo=github&logoColor=white" alt="Descargar desde GitHub Releases" />
   </a>
 </p>
 
-1. Descarga el instalador **`.msix`** / **`.msixbundle`** desde la sección oficial de [**GitHub Releases**](https://github.com/Dljkstra/Yomu/releases/latest).
-2. Haz doble clic en el paquete descargado (o ejecuta `Install.ps1` incluido en el paquete si usas firma de desarrollo local) para instalar **Yomu** en **Windows 10 (1809+) / Windows 11**.
-3. Consulta el [**Manual de Usuario**](MANUAL_USUARIO.md) para ver todas las funciones de lectura, TTS neuronal, ambiente sonoro y atajos.
+- **Opción recomendada (Microsoft Store):** Instala [**Yomu desde Microsoft Store**](https://apps.microsoft.com/detail/9MXLR5SR5P30?hl=es-es&gl=US&ocid=pdpshare) en un clic, con firma oficial de Microsoft y actualizaciones automáticas.
+- **Opción alternativa (GitHub Releases):** Descarga el paquete `.zip` desde [**GitHub Releases**](https://github.com/Dljkstra/Yomu/releases/latest), descomprímelo y ejecuta `Install.ps1` (clic derecho → *Ejecutar con PowerShell*) para instalar en **Windows 10 (1809+) / Windows 11**.
+- Consulta el [**Manual de Usuario**](MANUAL_USUARIO.md) para ver todas las funciones de lectura, TTS neuronal, ambiente sonoro y atajos.
 
 ---
 
@@ -114,7 +119,7 @@
     <tr>
       <td><b>Importación desde Google Drive</b></td>
       <td>
-        Explorador integrado de carpetas compartidas públicas de Google Drive para descargar e incorporar mangas o libros directamente a la biblioteca local sin requerir autenticación OAuth compleja ni almacenar credenciales de usuario.
+        Explorador integrado para carpetas compartidas públicas y enlaces directos a archivos individuales (<code>/file/d/...</code>) de Google Drive, permitiendo descargar e incorporar mangas o libros directamente a la biblioteca local sin requerir autenticación OAuth ni almacenar credenciales.
       </td>
     </tr>
     <tr>
@@ -302,7 +307,7 @@ El proyecto sigue los principios de **Clean Architecture** con separación estri
     <tr>
       <td><b>MangaReader.Tests</b></td>
       <td>xUnit, .NET 10</td>
-      <td>Suite automatizada de 116 pruebas unitarias y de integración que cubren repositorios, estadísticas, recorte por píxeles, ordenamiento natural, normalización, motores de extracción y síntesis sonora.</td>
+      <td>Suite automatizada de 121 pruebas unitarias y de integración que cubren repositorios, estadísticas, recorte por píxeles, ordenamiento natural, normalización, motores de extracción, importación de Drive y síntesis sonora.</td>
     </tr>
   </tbody>
 </table>
