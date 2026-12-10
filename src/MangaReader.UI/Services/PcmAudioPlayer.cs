@@ -67,7 +67,7 @@ public sealed class PcmAudioPlayer : IDisposable
     private IntPtr _hWaveOut;
     private int _openSampleRate;
     private readonly WaveOutProc _callbackDelegate;
-    private readonly Dictionary<IntPtr, (GCHandle DataHandle, GCHandle HdrHandle, TaskCompletionSource<bool> Done)> _inFlight = new();
+    private readonly Dictionary<IntPtr, (IntPtr Device, GCHandle DataHandle, GCHandle HdrHandle, TaskCompletionSource<bool> Done)> _inFlight = new();
     private bool _disposed;
 
     public PcmAudioPlayer()
@@ -77,12 +77,33 @@ public sealed class PcmAudioPlayer : IDisposable
 
     private void EnsureOpen(int sampleRate)
     {
+        IntPtr oldDevice = IntPtr.Zero;
+        List<KeyValuePair<IntPtr, (IntPtr Device, GCHandle DataHandle, GCHandle HdrHandle, TaskCompletionSource<bool> Done)>>? oldPending = null;
+
         lock (_lock)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(PcmAudioPlayer));
             if (_hWaveOut != IntPtr.Zero && _openSampleRate == sampleRate) return;
 
-            CloseDeviceLocked();
+            if (_hWaveOut != IntPtr.Zero)
+            {
+                oldDevice = _hWaveOut;
+                _hWaveOut = IntPtr.Zero;
+                _openSampleRate = 0;
+                oldPending = _inFlight.ToList();
+                _inFlight.Clear();
+            }
+        }
+
+        if (oldDevice != IntPtr.Zero)
+        {
+            ResetAndCloseDevice(oldDevice, oldPending);
+        }
+
+        lock (_lock)
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(PcmAudioPlayer));
+            if (_hWaveOut != IntPtr.Zero && _openSampleRate == sampleRate) return;
 
             var fmt = new WAVEFORMATEX
             {
@@ -107,19 +128,33 @@ public sealed class PcmAudioPlayer : IDisposable
     {
         if (uMsg != WOM_DONE || dwParam1 == IntPtr.Zero) return;
 
-        TaskCompletionSource<bool>? tcs = null;
+        // Regla estricta de Win32 WaveOutProc: jamás tomar locks compartidos con waveOutReset
+        // ni invocar waveOutUnprepareHeader dentro del hilo callback de winmm.dll (provoca deadlock).
+        ThreadPool.QueueUserWorkItem(static state =>
+        {
+            var (player, hdrPtr) = ((PcmAudioPlayer, IntPtr))state!;
+            player.CompleteBuffer(hdrPtr);
+        }, (this, dwParam1));
+    }
+
+    private void CompleteBuffer(IntPtr hdrPtr)
+    {
+        (IntPtr Device, GCHandle DataHandle, GCHandle HdrHandle, TaskCompletionSource<bool> Done) entry;
+        bool found;
         lock (_lock)
         {
-            if (_inFlight.TryGetValue(dwParam1, out var entry))
+            found = _inFlight.Remove(hdrPtr, out entry);
+            if (found && entry.Device != IntPtr.Zero && entry.Device == _hWaveOut)
             {
-                _inFlight.Remove(dwParam1);
-                try { waveOutUnprepareHeader(hwo, dwParam1, Marshal.SizeOf<WAVEHDR>()); } catch { }
-                if (entry.DataHandle.IsAllocated) entry.DataHandle.Free();
-                if (entry.HdrHandle.IsAllocated) entry.HdrHandle.Free();
-                tcs = entry.Done;
+                try { waveOutUnprepareHeader(entry.Device, hdrPtr, Marshal.SizeOf<WAVEHDR>()); } catch { }
             }
         }
-        tcs?.TrySetResult(true);
+
+        if (!found) return;
+
+        if (entry.DataHandle.IsAllocated) entry.DataHandle.Free();
+        if (entry.HdrHandle.IsAllocated) entry.HdrHandle.Free();
+        entry.Done.TrySetResult(true);
     }
 
     /// <summary>
@@ -144,14 +179,14 @@ public sealed class PcmAudioPlayer : IDisposable
 
         lock (_lock)
         {
-            if (_hWaveOut == IntPtr.Zero)
+            if (_disposed || _hWaveOut == IntPtr.Zero)
             {
                 dataHandle.Free();
                 hdrHandle.Free();
                 return Task.CompletedTask;
             }
 
-            _inFlight[hdrPtr] = (dataHandle, hdrHandle, tcs);
+            _inFlight[hdrPtr] = (_hWaveOut, dataHandle, hdrHandle, tcs);
             int prep = waveOutPrepareHeader(_hWaveOut, hdrPtr, Marshal.SizeOf<WAVEHDR>());
             if (prep != 0)
             {
@@ -182,57 +217,93 @@ public sealed class PcmAudioPlayer : IDisposable
 
     public void Pause()
     {
-        lock (_lock)
+        IntPtr h;
+        lock (_lock) { h = _hWaveOut; }
+        if (h != IntPtr.Zero)
         {
-            if (_hWaveOut != IntPtr.Zero)
-                waveOutPause(_hWaveOut);
+            try { waveOutPause(h); } catch { }
         }
     }
 
     public void Resume()
     {
-        lock (_lock)
+        IntPtr h;
+        lock (_lock) { h = _hWaveOut; }
+        if (h != IntPtr.Zero)
         {
-            if (_hWaveOut != IntPtr.Zero)
-                waveOutRestart(_hWaveOut);
+            try { waveOutRestart(h); } catch { }
         }
     }
 
     public void Stop()
     {
+        IntPtr h;
+        lock (_lock) { h = _hWaveOut; }
+        if (h == IntPtr.Zero) return;
+
+        // Llamar waveOutReset FUERA de _lock para no bloquear al hilo callback de winmm.dll.
+        try { waveOutReset(h); } catch { }
+
+        List<KeyValuePair<IntPtr, (IntPtr Device, GCHandle DataHandle, GCHandle HdrHandle, TaskCompletionSource<bool> Done)>> pending;
         lock (_lock)
         {
-            if (_hWaveOut != IntPtr.Zero)
+            pending = _inFlight.Where(kv => kv.Value.Device == h).ToList();
+            foreach (var kv in pending)
             {
-                waveOutReset(_hWaveOut);
+                _inFlight.Remove(kv.Key);
+                if (_hWaveOut == h)
+                {
+                    try { waveOutUnprepareHeader(h, kv.Key, Marshal.SizeOf<WAVEHDR>()); } catch { }
+                }
             }
         }
-    }
 
-    private void CloseDeviceLocked()
-    {
-        if (_hWaveOut == IntPtr.Zero) return;
-        try { waveOutReset(_hWaveOut); } catch { }
-        foreach (var kv in _inFlight.ToArray())
+        foreach (var kv in pending)
         {
-            try { waveOutUnprepareHeader(_hWaveOut, kv.Key, Marshal.SizeOf<WAVEHDR>()); } catch { }
             if (kv.Value.DataHandle.IsAllocated) kv.Value.DataHandle.Free();
             if (kv.Value.HdrHandle.IsAllocated) kv.Value.HdrHandle.Free();
             kv.Value.Done.TrySetResult(false);
         }
-        _inFlight.Clear();
-        try { waveOutClose(_hWaveOut); } catch { }
-        _hWaveOut = IntPtr.Zero;
-        _openSampleRate = 0;
+    }
+
+    private static void ResetAndCloseDevice(
+        IntPtr device,
+        List<KeyValuePair<IntPtr, (IntPtr Device, GCHandle DataHandle, GCHandle HdrHandle, TaskCompletionSource<bool> Done)>>? pending)
+    {
+        if (device == IntPtr.Zero) return;
+
+        try { waveOutReset(device); } catch { }
+
+        if (pending != null)
+        {
+            foreach (var kv in pending)
+            {
+                try { waveOutUnprepareHeader(device, kv.Key, Marshal.SizeOf<WAVEHDR>()); } catch { }
+                if (kv.Value.DataHandle.IsAllocated) kv.Value.DataHandle.Free();
+                if (kv.Value.HdrHandle.IsAllocated) kv.Value.HdrHandle.Free();
+                kv.Value.Done.TrySetResult(false);
+            }
+        }
+
+        try { waveOutClose(device); } catch { }
     }
 
     public void Dispose()
     {
+        IntPtr device;
+        List<KeyValuePair<IntPtr, (IntPtr Device, GCHandle DataHandle, GCHandle HdrHandle, TaskCompletionSource<bool> Done)>> pending;
+
         lock (_lock)
         {
             if (_disposed) return;
             _disposed = true;
-            CloseDeviceLocked();
+            device = _hWaveOut;
+            _hWaveOut = IntPtr.Zero;
+            _openSampleRate = 0;
+            pending = _inFlight.ToList();
+            _inFlight.Clear();
         }
+
+        ResetAndCloseDevice(device, pending);
     }
 }
