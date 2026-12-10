@@ -22,13 +22,15 @@ public sealed partial class EpubReaderView : UserControl
     private Services.AmbientAudioService? _ambientAudio;
     private CancellationTokenSource? _neuralTtsCts;
     private bool _neuralPaused;
+    private bool _isPopulatingVoices;
+    private volatile float _activeTtsSpeed = 1.0f;
 
     public EpubReaderView()
     {
         InitializeComponent();
         ViewModel = new EpubReaderViewModel();
         WireViewModel();
-        Loaded += (s, e) => ApplyLocalization();
+        Loaded += OnViewLoaded;
         Unloaded += OnViewUnloaded;
         Services.AppServices.Loc.LanguageChanged += OnLanguageChanged;
     }
@@ -38,12 +40,19 @@ public sealed partial class EpubReaderView : UserControl
         InitializeComponent();
         ViewModel = viewModel;
         WireViewModel();
-        Loaded += (s, e) => ApplyLocalization();
+        Loaded += OnViewLoaded;
         Unloaded += OnViewUnloaded;
         Services.AppServices.Loc.LanguageChanged += OnLanguageChanged;
     }
 
     private void OnLanguageChanged() => DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    private void OnViewLoaded(object sender, RoutedEventArgs e)
+    {
+        Services.AppServices.Loc.LanguageChanged -= OnLanguageChanged;
+        Services.AppServices.Loc.LanguageChanged += OnLanguageChanged;
+        ApplyLocalization();
+    }
 
     private void OnViewUnloaded(object sender, RoutedEventArgs e)
     {
@@ -54,6 +63,14 @@ public sealed partial class EpubReaderView : UserControl
         _ambientAudio = null;
         _pcmPlayer?.Dispose();
         _pcmPlayer = null;
+    }
+
+    public void StopAllAudio()
+    {
+        StopNeuralTts();
+        StopAmbientAudio();
+        _ = RunScript("window.stopTTS && window.stopTTS();");
+        UpdateTtsUi("stopped");
     }
 
     private void ApplyLocalization()
@@ -397,24 +414,57 @@ public sealed partial class EpubReaderView : UserControl
     private async void OnTtsSpeedChanged(object sender, SelectionChangedEventArgs e)
     {
         double speed = GetSelectedTtsSpeed();
+        _activeTtsSpeed = (float)speed;
         await RunScript($"window.__ttsRate = {speed.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
     }
 
     private async void OnTtsVoiceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (TtsVoiceCombo?.SelectedItem is ComboBoxItem item && item.Tag is string voiceName)
+        if (TtsVoiceCombo?.SelectedItem is not ComboBoxItem item || item.Tag is not string voiceName)
+            return;
+
+        if (_isPopulatingVoices)
         {
             if (voiceName.StartsWith("neural:", StringComparison.Ordinal))
             {
-                string voiceId = voiceName.Substring("neural:".Length);
-                if (Services.AppServices.NeuralTts.IsVoiceDownloaded(voiceId))
+                string initId = voiceName.Substring("neural:".Length);
+                if (Services.AppServices.NeuralTts.IsVoiceDownloaded(initId))
                 {
-                    _ = Services.AppServices.NeuralTts.WarmUpAsync(voiceId);
+                    _ = Services.AppServices.NeuralTts.WarmUpAsync(initId);
                 }
             }
-            else
+            return;
+        }
+
+        bool wasNeuralActive = _neuralTtsCts != null;
+        bool wasNeuralPaused = _neuralPaused;
+
+        if (wasNeuralActive || wasNeuralPaused)
+        {
+            StopNeuralTts();
+            UpdateTtsUi("stopped");
+        }
+
+        if (voiceName.StartsWith("neural:", StringComparison.Ordinal))
+        {
+            string voiceId = voiceName.Substring("neural:".Length);
+            await RunScript("window.stopTTS && window.stopTTS();");
+            if (wasNeuralActive && !wasNeuralPaused)
             {
-                await RunScript($"window.setTTSVoice && window.setTTSVoice({JsonSerializer.Serialize(voiceName)});");
+                await StartNeuralTtsAsync(voiceId, GetSelectedTtsSpeed());
+            }
+            else if (Services.AppServices.NeuralTts.IsVoiceDownloaded(voiceId))
+            {
+                _ = Services.AppServices.NeuralTts.WarmUpAsync(voiceId);
+            }
+        }
+        else
+        {
+            await RunScript($"window.setTTSVoice && window.setTTSVoice({JsonSerializer.Serialize(voiceName)});");
+            if (wasNeuralActive && !wasNeuralPaused)
+            {
+                double speed = GetSelectedTtsSpeed();
+                await RunScript($"window.startTTS && window.startTTS({speed.ToString(System.Globalization.CultureInfo.InvariantCulture)});");
             }
         }
     }
@@ -479,6 +529,7 @@ public sealed partial class EpubReaderView : UserControl
         StopNeuralTts();
         await RunScript("window.stopTTS && window.stopTTS();");
 
+        _activeTtsSpeed = (float)speed;
         var cts = new CancellationTokenSource();
         _neuralTtsCts = cts;
         var token = cts.Token;
@@ -559,7 +610,7 @@ public sealed partial class EpubReaderView : UserControl
                         if (token.IsCancellationRequested) break;
                         bool isParagraphBreak = idx + 1 < sentences.Count && sentences[idx + 1].BlockIndex != sentences[idx].BlockIndex;
                         int trailingMs = isParagraphBreak ? 460 : 250;
-                        float curSpeed = (float)speed;
+                        float curSpeed = _activeTtsSpeed;
 
                         var res = await Services.AppServices.NeuralTts.SynthesizePcm16Async(
                             voiceId, sentences[idx].Text, curSpeed, trailingMs, token);
@@ -650,7 +701,10 @@ public sealed partial class EpubReaderView : UserControl
     private void PopulateTtsVoices(JsonElement vArr)
     {
         if (TtsVoiceCombo == null) return;
-        TtsVoiceCombo.Items.Clear();
+        _isPopulatingVoices = true;
+        try
+        {
+            TtsVoiceCombo.Items.Clear();
 
         int selectedIdx = 0;
         int i = 0;
@@ -692,7 +746,12 @@ public sealed partial class EpubReaderView : UserControl
             i++;
         }
 
-        TtsVoiceCombo.SelectedIndex = selectedIdx;
+            TtsVoiceCombo.SelectedIndex = selectedIdx;
+        }
+        finally
+        {
+            _isPopulatingVoices = false;
+        }
 
         if (TtsVoiceCombo.SelectedItem is ComboBoxItem active && active.Tag is string activeTag && activeTag.StartsWith("neural:", StringComparison.Ordinal))
         {

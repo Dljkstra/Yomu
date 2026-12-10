@@ -12,6 +12,8 @@ namespace MangaReader.UI;
 
 public sealed partial class MainPage : Page
 {
+    public static MainPage? Instance { get; private set; }
+
     private int _currentViewIndex = 5; // 5 = Inicio (centro de actividad)
     private static bool _hasShownFirstRunSuggestions = false;
     private string? _pendingStartupFile;
@@ -27,6 +29,7 @@ public sealed partial class MainPage : Page
 
     public MainPage()
     {
+        Instance = this;
         InitializeComponent();
 
         AppServices.Loc.LanguageChanged += () => DispatcherQueue.TryEnqueue(ApplyLocalization);
@@ -177,6 +180,7 @@ public sealed partial class MainPage : Page
     {
         if (sender is TextBox tb)
         {
+            DismissActiveReaders();
             var text = tb.Text;
             MangaLibraryViewControl.ViewModel.SearchText = text;
             BookLibraryViewControl.ViewModel.SearchText = text;
@@ -249,6 +253,11 @@ public sealed partial class MainPage : Page
 
     public void SwitchMainView(int viewIndex)
     {
+        if (viewIndex != 1)
+        {
+            DismissActiveReaders();
+        }
+
         _currentViewIndex = viewIndex;
         BookDetailOverlay.Visibility = Visibility.Collapsed; // cambiar de sección cierra la ficha
         BookDetailOverlay.ViewModel.Reset();
@@ -797,6 +806,16 @@ public sealed partial class MainPage : Page
 
     private void OpenMangaReader(Book book, int? jumpToPage)
     {
+        if (EpubReaderOverlay.Visibility == Visibility.Visible)
+        {
+            EpubReaderOverlay.StopAllAudio();
+            _ = EpubReaderOverlay.ViewModel.FlushOnAppExitAsync();
+        }
+        if (MangaReaderOverlay.Visibility == Visibility.Visible)
+        {
+            _ = MangaReaderOverlay.ViewModel.FlushOnAppExitAsync();
+        }
+
         NavView.Visibility = Visibility.Collapsed;
         EpubReaderOverlay.Visibility = Visibility.Collapsed;
         MangaReaderOverlay.Visibility = Visibility.Visible;
@@ -805,10 +824,58 @@ public sealed partial class MainPage : Page
 
     private void OpenEpubReader(Book book)
     {
+        EpubReaderOverlay.StopAllAudio();
+        if (EpubReaderOverlay.Visibility == Visibility.Visible)
+        {
+            _ = EpubReaderOverlay.ViewModel.FlushOnAppExitAsync();
+        }
+        if (MangaReaderOverlay.Visibility == Visibility.Visible)
+        {
+            _ = MangaReaderOverlay.ViewModel.FlushOnAppExitAsync();
+        }
+
         NavView.Visibility = Visibility.Collapsed;
         MangaReaderOverlay.Visibility = Visibility.Collapsed;
         EpubReaderOverlay.Visibility = Visibility.Visible;
         _ = EpubReaderOverlay.ViewModel.OpenBookAsync(book);
+    }
+
+    private void DismissActiveReaders()
+    {
+        bool anyOpen = EpubReaderOverlay.Visibility == Visibility.Visible ||
+                       MangaReaderOverlay.Visibility == Visibility.Visible;
+        if (!anyOpen) return;
+
+        if (EpubReaderOverlay.Visibility == Visibility.Visible)
+        {
+            EpubReaderOverlay.StopAllAudio();
+            EpubReaderOverlay.Visibility = Visibility.Collapsed;
+            _ = EpubReaderOverlay.ViewModel.CloseAsync();
+        }
+
+        if (MangaReaderOverlay.Visibility == Visibility.Visible)
+        {
+            MangaReaderOverlay.Visibility = Visibility.Collapsed;
+            _ = MangaReaderOverlay.ViewModel.CloseAsync();
+        }
+
+        if (MainWindow.Instance?.IsFullScreen == true)
+        {
+            MainWindow.Instance.SetFullScreen(false);
+        }
+
+        NavView.Visibility = Visibility.Visible;
+    }
+
+    public bool HasActiveReaderOpen =>
+        EpubReaderOverlay.Visibility == Visibility.Visible ||
+        MangaReaderOverlay.Visibility == Visibility.Visible;
+
+    public async Task FlushActiveSessionOnExitAsync()
+    {
+        try { EpubReaderOverlay.StopAllAudio(); } catch { }
+        try { await EpubReaderOverlay.ViewModel.FlushOnAppExitAsync(); } catch { }
+        try { await MangaReaderOverlay.ViewModel.FlushOnAppExitAsync(); } catch { }
     }
 
     private void CloseReaders()

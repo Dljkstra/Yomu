@@ -15,6 +15,8 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
+    private bool _exitFlushDone;
+
     public static MainWindow Instance { get; private set; } = null!;
     public IntPtr WindowHandle => WindowNative.GetWindowHandle(this);
 
@@ -28,6 +30,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var appWindow = this.AppWindow;
+            appWindow.Closing += OnAppWindowClosing;
             UpdateTitle();
             appWindow.Resize(new SizeInt32(1380, 880));
 
@@ -51,6 +54,26 @@ public sealed partial class MainWindow : Window
         };
 
         RootFrame.Navigate(typeof(MainPage), startupFilePath);
+    }
+
+    private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_exitFlushDone || MainPage.Instance == null || !MainPage.Instance.HasActiveReaderOpen)
+        {
+            return;
+        }
+
+        args.Cancel = true;
+        _exitFlushDone = true;
+
+        try
+        {
+            var flushTask = MainPage.Instance.FlushActiveSessionOnExitAsync();
+            await System.Threading.Tasks.Task.WhenAny(flushTask, System.Threading.Tasks.Task.Delay(1500));
+        }
+        catch { }
+
+        try { Close(); } catch { }
     }
 
     public bool IsFullScreen => AppWindow?.Presenter?.Kind == AppWindowPresenterKind.FullScreen;

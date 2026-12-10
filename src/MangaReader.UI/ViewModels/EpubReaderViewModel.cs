@@ -261,24 +261,8 @@ public partial class EpubReaderViewModel : ObservableObject
     [RelayCommand]
     public async Task CloseAsync()
     {
-        _saveDebounceCts?.Cancel();
-        _saveDebounceCts?.Dispose();
-        _saveDebounceCts = null;
+        await FlushOnAppExitAsync();
 
-        await SaveProgressAsync();
-        if (_currentBook != null)
-        {
-            try
-            {
-                int seconds = (int)(DateTime.UtcNow - _sessionStartUtc).TotalSeconds;
-                int chaptersDelta = Math.Max(0, CurrentChapterIndex - _sessionStartChapter);
-                if (seconds >= 5)
-                {
-                    await AppServices.ReadingStatsRepository.RecordSessionAsync(_currentBook.Id, seconds, chaptersDelta);
-                }
-            }
-            catch { }
-        }
         _engine?.Dispose();
         _engine = null;
         Spine.Clear();
@@ -286,6 +270,29 @@ public partial class EpubReaderViewModel : ObservableObject
         Annotations.Clear();
         CurrentHtml = string.Empty;
         OnCloseRequested?.Invoke();
+    }
+
+    public async Task FlushOnAppExitAsync()
+    {
+        _saveDebounceCts?.Cancel();
+        _saveDebounceCts?.Dispose();
+        _saveDebounceCts = null;
+
+        if (_currentBook == null) return;
+
+        try { await SaveProgressAsync(); } catch { }
+        try
+        {
+            int seconds = (int)(DateTime.UtcNow - _sessionStartUtc).TotalSeconds;
+            int chaptersDelta = Math.Max(0, CurrentChapterIndex - _sessionStartChapter);
+            if (seconds >= 5)
+            {
+                await AppServices.ReadingStatsRepository.RecordSessionAsync(_currentBook.Id, seconds, chaptersDelta);
+            }
+        }
+        catch { }
+
+        _currentBook = null;
     }
 
     private async Task RenderChapterAsync()

@@ -401,8 +401,7 @@ public partial class MangaReaderViewModel : ObservableObject
         _ocrCts?.Dispose();
         _ocrCts = null;
 
-        await FlushProgressAsync();
-        await RecordReadingSessionAsync();
+        await FlushOnAppExitAsync();
 
         if (IsFullScreen)
         {
@@ -419,6 +418,14 @@ public partial class MangaReaderViewModel : ObservableObject
         Bookmarks.Clear();
 
         OnCloseRequested?.Invoke();
+    }
+
+    public async Task FlushOnAppExitAsync()
+    {
+        if (_currentBook == null) return;
+        try { await FlushProgressAsync(); } catch { }
+        await RecordReadingSessionAsync();
+        _currentBook = null;
     }
 
     private async Task RenderCurrentPageAsync()
