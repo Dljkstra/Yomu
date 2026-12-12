@@ -28,6 +28,7 @@ public sealed partial class BookDetailView : UserControl
             {
                 RebuildShelf();
                 UpdateCategoryCombo();
+                UpdatePdfOptionsVisibility();
                 DetailScroller?.ChangeView(0, 0, 1.0f, true);
                 Bindings.Update();
             }
@@ -54,6 +55,7 @@ public sealed partial class BookDetailView : UserControl
         if (InYourShelfSubtitle != null) InYourShelfSubtitle.Text = isEs ? "Toca una portada para cambiar de título" : "Tap a cover to switch book";
         if (EditionSpecsHeader != null) EditionSpecsHeader.Text = isEs ? "Especificaciones de la edición" : "Edition specs";
         if (OptionsHeader != null) OptionsHeader.Text = isEs ? "Opciones" : "Options";
+        if (OptConvertEpubText != null) OptConvertEpubText.Text = isEs ? "Crear versión EPUB (Offline)" : "Create EPUB version (Offline)";
         if (OptSearchCoverText != null) OptSearchCoverText.Text = isEs ? "Buscar portada en línea" : "Search cover online";
         if (OptPickCoverText != null) OptPickCoverText.Text = isEs ? "Elegir portada propia" : "Choose custom cover";
         if (OptResetProgressText != null) OptResetProgressText.Text = isEs ? "Marcar como no leído" : "Mark as unread";
@@ -63,7 +65,23 @@ public sealed partial class BookDetailView : UserControl
         if (OptMoveToMangaText != null) OptMoveToMangaText.Text = loc["Lib_MoveToManga"];
         if (DetailCategoryHeader != null) DetailCategoryHeader.Text = isEs ? "Categoría" : "Category";
         UpdateCategoryCombo();
+        UpdatePdfOptionsVisibility();
         Bindings.Update();
+    }
+
+    private void UpdatePdfOptionsVisibility()
+    {
+        if (ConvertPdfToEpubButton != null)
+        {
+            ConvertPdfToEpubButton.Visibility = ViewModel.Current?.Format == FormatType.Pdf
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+    }
+
+    private async void OnConvertPdfToEpubClicked(object sender, RoutedEventArgs e)
+    {
+        await Services.PdfToEpubWorkflow.RunInteractiveAsync(ViewModel.Current, this.XamlRoot);
     }
 
     // ------- Estante conmutador (esquina del hero) -------

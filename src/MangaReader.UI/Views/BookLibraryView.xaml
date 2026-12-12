@@ -399,6 +399,11 @@
                                 <Grid.ContextFlyout>
                                     <MenuFlyout Opening="OnBookContextFlyoutOpening">
                                         <MenuFlyoutItem Text="Abrir en lector" Click="OnContextOpenClicked" Tag="{x:Bind}" />
+                                        <MenuFlyoutItem x:Name="CtxConvertEpubItem" Text="Crear versión EPUB (Offline)" Click="OnContextConvertPdfToEpubClicked" Tag="{x:Bind}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE82D;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
                                         <MenuFlyoutItem Text="Buscar portada en línea" Click="OnContextSearchCoverClicked" Tag="{x:Bind}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon Glyph="&#xE8B6;" />

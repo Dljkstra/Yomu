@@ -294,6 +294,13 @@
                         <Border Background="{ThemeResource AppCardBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}"
                                 BorderThickness="1" CornerRadius="16" Padding="10">
                             <StackPanel Spacing="2">
+                                <Button x:Name="ConvertPdfToEpubButton" Click="OnConvertPdfToEpubClicked"
+                                        Visibility="Collapsed" Style="{StaticResource DetailOptionButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE82D;" FontSize="14" Foreground="#10b981" Width="20" />
+                                        <TextBlock x:Name="OptConvertEpubText" Text="Crear versión EPUB (Offline)" FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
                                 <Button x:Name="SearchCoverButton" Click="OnSearchCoverClicked" Style="{StaticResource DetailOptionButtonStyle}">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <FontIcon Glyph="&#xE774;" FontSize="14" Foreground="#0078d4" Width="20" />

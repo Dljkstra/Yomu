@@ -57,6 +57,7 @@ public static class AppServices
     public static ISettingsRepository SettingsRepository { get; } = new SqliteSettingsRepository(DatabaseContext);
     public static IFileDetectionService DetectionService { get; } = new FileDetectionService();
     public static IPdfRendererService PdfRenderer { get; } = new WindowsPdfRendererService();
+    public static IPdfToEpubConverter PdfToEpubConverter { get; } = new PdfToEpubConverterService(PdfRenderer, OcrExtractor);
     public static ICoverService CoverService { get; } = new CoverService(customCoversDir: DataPaths.CoversPath, pdfRenderer: PdfRenderer);
     public static IOnlineCoverSearchService OnlineCoverSearch { get; } = new OnlineCoverSearchService(
         new ICoverProvider[]

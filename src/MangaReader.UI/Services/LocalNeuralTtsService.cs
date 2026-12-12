@@ -22,6 +22,12 @@ public sealed class LocalNeuralTtsService : IDisposable
     public static IReadOnlyList<NeuralVoiceProfile> Catalog { get; } = new[]
     {
         new NeuralVoiceProfile(
+            "es-AR-daniela",
+            "✨ Daniela (Español Argentina · Natural)",
+            "es-AR",
+            "~33 MB",
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-es_AR-daniela-high-int8.tar.bz2"),
+        new NeuralVoiceProfile(
             "es-ES-davefx",
             "✨ Dave (Español España · Natural)",
             "es-ES",
@@ -33,12 +39,6 @@ public sealed class LocalNeuralTtsService : IDisposable
             "es-MX",
             "~20 MB",
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-es_MX-claude-high-int8.tar.bz2"),
-        new NeuralVoiceProfile(
-            "es-AR-daniela",
-            "✨ Daniela (Español Argentina · Natural)",
-            "es-AR",
-            "~33 MB",
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-es_AR-daniela-high-int8.tar.bz2"),
         new NeuralVoiceProfile(
             "en-US-lessac",
             "✨ Lessac (English US · Natural)",
@@ -72,6 +72,13 @@ public sealed class LocalNeuralTtsService : IDisposable
 
     private (string ModelOnnx, string TokensTxt, string DataDir)? ResolveModelPaths(string voiceId)
     {
+        string? sharedDataDir = new[]
+            {
+                Path.Combine(AppContext.BaseDirectory, "TtsVoices", "espeak-ng-data"),
+                Path.Combine(_voicesRoot, "espeak-ng-data")
+            }
+            .FirstOrDefault(Directory.Exists);
+
         foreach (string baseDir in new[] { GetVoiceDirectory(voiceId), Path.Combine(AppContext.BaseDirectory, "TtsVoices", voiceId) })
         {
             if (!Directory.Exists(baseDir)) continue;
@@ -80,7 +87,8 @@ public sealed class LocalNeuralTtsService : IDisposable
                 .OrderByDescending(f => new FileInfo(f).Length)
                 .FirstOrDefault();
             string? tokens = Directory.EnumerateFiles(baseDir, "tokens.txt", SearchOption.AllDirectories).FirstOrDefault();
-            string? dataDir = Directory.EnumerateDirectories(baseDir, "espeak-ng-data", SearchOption.AllDirectories).FirstOrDefault();
+            string? dataDir = Directory.EnumerateDirectories(baseDir, "espeak-ng-data", SearchOption.AllDirectories).FirstOrDefault()
+                              ?? sharedDataDir;
 
             if (onnx != null && tokens != null && dataDir != null)
                 return (onnx, tokens, dataDir);

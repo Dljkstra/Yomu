@@ -207,9 +207,21 @@ public sealed partial class BookLibraryView : UserControl
 
     private void OnBookContextFlyoutOpening(object sender, object e)
     {
-        var book = _currentContextBook;
-        if (sender is MenuFlyout flyout && book != null)
+        if (sender is MenuFlyout flyout)
         {
+            var book = _currentContextBook
+                       ?? flyout.Items.OfType<MenuFlyoutItem>().Select(i => i.Tag as Book).FirstOrDefault(b => b != null);
+            if (book == null) return;
+
+            bool isEs = Services.AppServices.Loc.IsSpanish;
+            var convertItem = flyout.Items.OfType<MenuFlyoutItem>()
+                .FirstOrDefault(i => i.Name == "CtxConvertEpubItem" || i.Icon is FontIcon { Glyph: "\uE82D" });
+            if (convertItem != null)
+            {
+                convertItem.Text = isEs ? "Crear versión EPUB (Offline)" : "Create EPUB version (Offline)";
+                convertItem.Visibility = book.Format == FormatType.Pdf ? Visibility.Visible : Visibility.Collapsed;
+            }
+
             var subItem = flyout.Items.OfType<MenuFlyoutSubItem>().FirstOrDefault(i => (string?)i.Tag == "CategorySubMenu");
             if (subItem != null)
             {
@@ -253,6 +265,15 @@ public sealed partial class BookLibraryView : UserControl
                 newItem.Click += (s, args) => OnAddCategoryClicked(s, args);
                 subItem.Items.Add(newItem);
             }
+        }
+    }
+
+    private async void OnContextConvertPdfToEpubClicked(object sender, RoutedEventArgs e)
+    {
+        var book = (sender as MenuFlyoutItem)?.Tag as Book ?? _currentContextBook;
+        if (book != null)
+        {
+            await Services.PdfToEpubWorkflow.RunInteractiveAsync(book, this.XamlRoot);
         }
     }
 

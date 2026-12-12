@@ -802,6 +802,18 @@ public sealed partial class MainPage : Page
         _ = HomeViewControl.ViewModel.LoadAsync();
     }
 
+    public void RequestRefreshLibraries() => RefreshAllLibraries();
+
+    public void OpenConvertedEpub(Book epubBook)
+    {
+        BookDetailOverlay.Visibility = Visibility.Collapsed;
+        BookDetailOverlay.ViewModel.Reset();
+        MangaDetailOverlay.Visibility = Visibility.Collapsed;
+        MangaDetailOverlay.ViewModel.Reset();
+        RefreshAllLibraries();
+        OpenEpubReader(epubBook);
+    }
+
     private void OpenMangaReader(Book book) => OpenMangaReader(book, null);
 
     private void OpenMangaReader(Book book, int? jumpToPage)

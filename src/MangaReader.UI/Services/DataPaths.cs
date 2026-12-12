@@ -41,6 +41,17 @@ public static class DataPaths
         }
     }
 
+    /// <summary>Carpeta local de respaldo para libros PDF convertidos a EPUB cuando el directorio de origen es de solo lectura.</summary>
+    public static string ConvertedBooksPath
+    {
+        get
+        {
+            string dir = Path.Combine(Root, "ConvertedBooks");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
+
     /// <summary>Verdadero si el proceso se ejecuta dentro de un paquete MSIX.</summary>
     public static bool IsRunningPackaged
     {
