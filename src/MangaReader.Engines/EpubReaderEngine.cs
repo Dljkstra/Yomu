@@ -21,7 +21,9 @@ public class EpubReaderEngine : IEpubReaderEngine
     // Patrones de sanitización/resolución precompilados (se usan por cada renderizado de capítulo)
     private static readonly Regex ScriptTagRegex = new(@"<script[\s\S]*?</script>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex IframeTagRegex = new(@"<iframe[\s\S]*?</iframe>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex UnsafeEmbedTagRegex = new(@"<(?:object|embed|applet|form)[\s\S]*?</(?:object|embed|applet|form)>|<(?:meta|base|object|embed)\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex InlineEventRegex = new(@"\son\w+\s*=\s*(['""]).*?\1", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex UnsafeUriAttrRegex = new(@"((?:href|src|xlink:href)\s*=\s*[""'])\s*(?:javascript|vbscript|data:text/html)\s*:[^""']*([""'])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex BodyTagRegex = new(@"<body[^>]*>([\s\S]*?)</body>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex ImgTagRegex = new(@"(<img[^>]+?src=[""'])([^""']+)([""'][^>]*>)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     // Portadas SVG: <image ... xlink:href="..." /> o <image ... href="..." />
@@ -165,10 +167,12 @@ public class EpubReaderEngine : IEpubReaderEngine
 
         string rawHtml = chapter.Content;
 
-        // Seguridad: Sanitizar scripts y conexiones externas
+        // Seguridad: Sanitizar scripts, objetos embebidos, atributos inline y URIs peligrosas
         rawHtml = ScriptTagRegex.Replace(rawHtml, string.Empty);
         rawHtml = IframeTagRegex.Replace(rawHtml, string.Empty);
+        rawHtml = UnsafeEmbedTagRegex.Replace(rawHtml, string.Empty);
         rawHtml = InlineEventRegex.Replace(rawHtml, string.Empty);
+        rawHtml = UnsafeUriAttrRegex.Replace(rawHtml, "$1#$2");
 
         // Resolver imágenes locales embebidas como data-uris
         rawHtml = EmbedLocalImages(rawHtml, chapter.FilePath);

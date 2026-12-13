@@ -223,6 +223,24 @@ public partial class EpubReaderViewModel : ObservableObject
         }
     }
 
+    public async Task<bool> GoToChapterByHrefAsync(string? href)
+    {
+        if (string.IsNullOrWhiteSpace(href) || Spine.Count == 0) return false;
+        string cleanHref = href.Split('#', '?')[0].Trim();
+        if (string.IsNullOrWhiteSpace(cleanHref)) return false;
+
+        string targetName = Path.GetFileName(cleanHref);
+        var match = Spine.FirstOrDefault(s =>
+            string.Equals(s.FilePath, cleanHref, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(s.Id, cleanHref, StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrEmpty(targetName) &&
+             string.Equals(Path.GetFileName(s.FilePath), targetName, StringComparison.OrdinalIgnoreCase)));
+
+        if (match == null) return false;
+        await GoToChapterAsync(match);
+        return true;
+    }
+
     [RelayCommand]
     public async Task SetThemeAsync(int themeIndex)
     {

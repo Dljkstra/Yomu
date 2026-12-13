@@ -161,6 +161,10 @@ public sealed partial class EpubReaderView : UserControl
             {
                 core.WebMessageReceived -= OnWebMessageReceived;
                 core.WebMessageReceived += OnWebMessageReceived;
+                core.NavigationStarting -= OnWebViewNavigationStarting;
+                core.NavigationStarting += OnWebViewNavigationStarting;
+                core.NewWindowRequested -= OnWebViewNewWindowRequested;
+                core.NewWindowRequested += OnWebViewNewWindowRequested;
                 EpubWebView.NavigationCompleted -= OnNavigationCompleted;
                 EpubWebView.NavigationCompleted += OnNavigationCompleted;
             }
@@ -220,6 +224,42 @@ public sealed partial class EpubReaderView : UserControl
     }
 
     // ------- Puente WebView2 -------
+
+    private async void OnWebViewNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
+    {
+        string uri = args.Uri ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(uri) ||
+            uri.StartsWith("about:blank", StringComparison.OrdinalIgnoreCase) ||
+            uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // Bloquear toda navegación externa o de archivos locales dentro de la WebView del lector
+        args.Cancel = true;
+
+        // Si el usuario pulsó un enlace interno del libro (p. ej. desde el SUMARIO), navegar al capítulo correspondiente
+        if (Uri.TryCreate(uri, UriKind.Absolute, out var parsed) &&
+            (parsed.Scheme.Equals("about", StringComparison.OrdinalIgnoreCase) ||
+             parsed.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+             parsed.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
+             parsed.Scheme.Equals("ms-appx", StringComparison.OrdinalIgnoreCase) ||
+             parsed.Scheme.Equals("file", StringComparison.OrdinalIgnoreCase)))
+        {
+            string candidate = parsed.AbsolutePath.TrimStart('/');
+            if (candidate.EndsWith(".xhtml", StringComparison.OrdinalIgnoreCase) ||
+                candidate.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+                candidate.EndsWith(".htm", StringComparison.OrdinalIgnoreCase))
+            {
+                try { await ViewModel.GoToChapterByHrefAsync(candidate); } catch { }
+            }
+        }
+    }
+
+    private static void OnWebViewNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)
+    {
+        args.Handled = true;
+    }
 
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {

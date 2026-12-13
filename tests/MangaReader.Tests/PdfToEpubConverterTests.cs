@@ -516,6 +516,40 @@ public sealed class PdfToEpubConverterTests : IDisposable
         Assert.True(idxLeft >= 0 && idxRight > idxLeft, "La columna izquierda debe quedar completa antes de la columna derecha.");
     }
 
+    [Fact]
+    public async Task Security_ReservedWindowsFilenamesLongTitlesAndAdversarialDots_AreHandledSafelyAndFast()
+    {
+        Assert.Equal("_CON", PdfToEpubConverterService.SanitizeFileName("CON"));
+        Assert.Equal("_nul", PdfToEpubConverterService.SanitizeFileName("nul"));
+        Assert.Equal("_COM1", PdfToEpubConverterService.SanitizeFileName("COM1"));
+        Assert.DoesNotContain("..", PdfToEpubConverterService.SanitizeFileName("..\\..\\evil"));
+        Assert.True(PdfToEpubConverterService.SanitizeFileName(new string('A', 250)).Length <= 120);
+
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var p1 = builder.AddPage(PageSize.A4);
+        p1.AddText("SUMARIO", 16, new PdfPoint(72, 750), font);
+        p1.AddText(new string('.', 3500) + "X", 10, new PdfPoint(72, 700), font);
+        p1.AddText("1. " + new string(' ', 2000) + "99", 10, new PdfPoint(72, 680), font);
+
+        string pdfPath = Path.Combine(_tempDir, "redos_security.pdf");
+        File.WriteAllBytes(pdfPath, builder.Build());
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var converter = new PdfToEpubConverterService();
+        var res = await converter.ConvertAsync(new PdfConversionOptions
+        {
+            SourcePdfPath = pdfPath,
+            OutputDirectory = Path.Combine(_tempDir, "sec_out"),
+            TitleOverride = "CON"
+        });
+        sw.Stop();
+
+        Assert.True(sw.ElapsedMilliseconds < 2000, $"Posible ReDoS detectado: {sw.ElapsedMilliseconds}ms");
+        Assert.True(File.Exists(res.OutputEpubPath));
+        Assert.StartsWith("_CON", Path.GetFileNameWithoutExtension(res.OutputEpubPath));
+    }
+
     private sealed class FakePdfRenderer : IPdfRendererService
     {
         public Task<int> GetPageCountAsync(string filePath, CancellationToken cancellationToken = default)

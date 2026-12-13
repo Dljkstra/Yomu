@@ -89,6 +89,10 @@ public class EpubReaderEngineTests : IDisposable
                 <body>
                   <h1>Capítulo Uno</h1>
                   <p onclick="alert(1)">Texto seguro.</p>
+                  <a href="javascript:alert(1)">Enlace malicioso</a>
+                  <object data="evil.swf"></object>
+                  <embed src="evil.swf" />
+                  <meta http-equiv="refresh" content="0;url=https://evil.example" />
                   <script>alert('xss');</script>
                   <iframe src="https://evil.example"></iframe>
                   <img src="images/fig1.png" alt="fig"/>
@@ -134,6 +138,10 @@ public class EpubReaderEngineTests : IDisposable
             Assert.DoesNotContain("<script>", html, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("<iframe", html, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("onclick=", html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("javascript:", html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("<object", html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("<embed", html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("http-equiv", html, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("data:image/png;base64,", html);
             Assert.Contains("line-height: 1.6;", html);
             Assert.Contains("font-size: 18.5px;", html);

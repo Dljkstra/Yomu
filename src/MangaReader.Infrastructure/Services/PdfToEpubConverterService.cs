@@ -541,8 +541,12 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
             EnsureCurrentChapter();
 
-            // Detectar cita en bloque (sangrada significativamente por ambos lados)
-            bool isBlockQuote = linesSnapshot.Count >= 1 &&
+            // Detectar cita en bloque (sangrada significativamente por ambos lados, multi-línea o en cursiva/centrada)
+            bool hasMultipleIndentedLines = linesSnapshot.Count >= 2;
+            bool isStyledSingleLineQuote = linesSnapshot.Count == 1 &&
+                                           (normalizedRuns.All(r => r.Style.HasFlag(InlineStyle.Italic)) ||
+                                            linesSnapshot[0].Left >= leftMargin + bodyFontSize * 2.2);
+            bool isBlockQuote = (hasMultipleIndentedLines || isStyledSingleLineQuote) &&
                                 linesSnapshot.All(l => l.ColumnIndex == 0) &&
                                 rightMargin > leftMargin + bodyFontSize * 8 &&
                                 linesSnapshot.All(l => l.Left >= leftMargin + bodyFontSize * 1.4 &&
@@ -1848,6 +1852,10 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             .Select(kv => kv.Key)
             .ToHashSet(StringComparer.Ordinal);
 
+        const int maxEmbeddedImageCount = 150;
+        const long maxTotalEmbeddedImageBytes = 64L * 1024 * 1024;
+        long accumulatedImageBytes = 0;
+
         assets = new Dictionary<string, EmbeddedImageAsset>(StringComparer.Ordinal);
         var byPage = new Dictionary<int, List<ExtractedImage>>();
         int counter = 0;
@@ -1860,7 +1868,11 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
                 if (!assets.ContainsKey(img.ContentHash))
                 {
+                    if (counter >= maxEmbeddedImageCount || accumulatedImageBytes + img.Bytes.Length > maxTotalEmbeddedImageBytes)
+                        continue;
+
                     counter++;
+                    accumulatedImageBytes += img.Bytes.Length;
                     string id = $"fig_{counter:D3}";
                     assets[img.ContentHash] = new EmbeddedImageAsset
                     {
@@ -2667,15 +2679,37 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
     private static string XmlEscape(string? value)
         => WebUtility.HtmlEncode(StripInvalidXmlChars(value));
 
-    private static string SanitizeFileName(string name)
+    public static string SanitizeFileName(string name)
     {
+        if (string.IsNullOrWhiteSpace(name)) return "Libro";
+
         var invalid = Path.GetInvalidFileNameChars();
-        var sb = new StringBuilder(name.Length);
+        var sb = new StringBuilder(Math.Min(name.Length, 120));
         foreach (char c in name)
         {
+            if (c < 0x20) continue;
             sb.Append(Array.IndexOf(invalid, c) >= 0 ? '_' : c);
         }
-        return sb.ToString().Trim().TrimEnd('.');
+
+        string clean = sb.ToString().Replace("..", "_", StringComparison.Ordinal).Trim().TrimEnd('.');
+        if (clean.Length > 120)
+            clean = clean[..120].Trim().TrimEnd('.');
+
+        if (string.IsNullOrWhiteSpace(clean))
+            return "Libro";
+
+        if (IsWindowsReservedDeviceName(clean))
+            return "_" + clean;
+
+        return clean;
+    }
+
+    private static bool IsWindowsReservedDeviceName(string name)
+    {
+        string upper = name.ToUpperInvariant();
+        return upper is "CON" or "PRN" or "AUX" or "NUL"
+            or "COM1" or "COM2" or "COM3" or "COM4" or "COM5" or "COM6" or "COM7" or "COM8" or "COM9"
+            or "LPT1" or "LPT2" or "LPT3" or "LPT4" or "LPT5" or "LPT6" or "LPT7" or "LPT8" or "LPT9";
     }
 
     private static string ResolveUniqueOutputPath(string dir, string baseName, string ext)
