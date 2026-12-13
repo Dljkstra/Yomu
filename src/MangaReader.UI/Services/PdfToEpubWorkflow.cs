@@ -139,7 +139,7 @@ public static class PdfToEpubWorkflow
             SourcePdfPath = sourceBook.FilePath,
             OutputDirectory = targetDir,
             TitleOverride = sourceBook.Title,
-            AuthorOverride = sourceBook.Author,
+            AuthorOverride = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(sourceBook.Author),
             CoverImagePath = sourceBook.CoverPath,
             Language = isEs ? "es" : "en",
             UseOcrFallbackIfScanned = useOcr
@@ -204,12 +204,15 @@ public static class PdfToEpubWorkflow
         var existing = await AppServices.BookRepository.GetByPathAsync(result.OutputEpubPath);
         string? coverPath = sourcePdf.CoverPath;
 
+        string? cleanSourceAuthor = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(sourcePdf.Author);
+        string resolvedAuthor = !string.IsNullOrWhiteSpace(cleanSourceAuthor) ? cleanSourceAuthor : (result.Author ?? string.Empty);
+
         if (existing != null)
         {
             existing.ContentType = ContentType.Book;
             existing.Format = FormatType.Epub;
             existing.Title = result.Title;
-            if (!string.IsNullOrWhiteSpace(sourcePdf.Author)) existing.Author = sourcePdf.Author;
+            if (!string.IsNullOrWhiteSpace(resolvedAuthor)) existing.Author = resolvedAuthor;
             if (!string.IsNullOrWhiteSpace(sourcePdf.Description)) existing.Description = sourcePdf.Description;
             if (!string.IsNullOrWhiteSpace(sourcePdf.CategoryId)) existing.CategoryId = sourcePdf.CategoryId;
             if (!string.IsNullOrWhiteSpace(coverPath) && File.Exists(coverPath))
@@ -235,7 +238,7 @@ public static class PdfToEpubWorkflow
             Format = FormatType.Epub,
             ContentType = ContentType.Book,
             Title = result.Title,
-            Author = !string.IsNullOrWhiteSpace(sourcePdf.Author) ? sourcePdf.Author : (result.Author ?? string.Empty),
+            Author = resolvedAuthor,
             Description = sourcePdf.Description,
             CategoryId = sourcePdf.CategoryId,
             CoverPath = (!string.IsNullOrWhiteSpace(coverPath) && File.Exists(coverPath)) ? coverPath : null,

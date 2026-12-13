@@ -27,8 +27,8 @@ public sealed partial class EpubReaderView : UserControl
 
     public EpubReaderView()
     {
-        InitializeComponent();
         ViewModel = new EpubReaderViewModel();
+        InitializeComponent();
         WireViewModel();
         Loaded += OnViewLoaded;
         Unloaded += OnViewUnloaded;
@@ -37,8 +37,8 @@ public sealed partial class EpubReaderView : UserControl
 
     public EpubReaderView(EpubReaderViewModel viewModel)
     {
-        InitializeComponent();
         ViewModel = viewModel;
+        InitializeComponent();
         WireViewModel();
         Loaded += OnViewLoaded;
         Unloaded += OnViewUnloaded;

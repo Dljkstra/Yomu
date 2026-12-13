@@ -102,6 +102,7 @@ public partial class EpubReaderViewModel : ObservableObject
 
     public async Task OpenBookAsync(Book book)
     {
+        DismissSelection();
         _currentBook = book;
         Title = book.Title;
         Author = book.Author ?? string.Empty;
@@ -261,6 +262,7 @@ public partial class EpubReaderViewModel : ObservableObject
     [RelayCommand]
     public async Task CloseAsync()
     {
+        DismissSelection();
         await FlushOnAppExitAsync();
 
         _engine?.Dispose();
@@ -299,6 +301,7 @@ public partial class EpubReaderViewModel : ObservableObject
     {
         if (_engine == null || Spine.Count == 0) return;
 
+        DismissSelection();
         var currentSpineItem = Spine[CurrentChapterIndex];
         CurrentChapterTitle = currentSpineItem.Title;
 

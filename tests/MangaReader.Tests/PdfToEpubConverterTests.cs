@@ -229,6 +229,153 @@ public sealed class PdfToEpubConverterTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task ConvertAsync_RealWorldMultilineHeadingsWideMarginFoliosSubheadingsAndSystemAuthor_ProducesCleanBalancedEpub()
+    {
+        var builder = new PdfDocumentBuilder();
+        builder.DocumentInformation.Title = "";
+        builder.DocumentInformation.Author = "SYSTEM";
+
+        string arialPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf");
+        string arialBoldPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arialbd.ttf");
+        bool hasTrueType = File.Exists(arialPath) && File.Exists(arialBoldPath);
+
+        var bodyFont = hasTrueType
+            ? builder.AddTrueTypeFont(File.ReadAllBytes(arialPath))
+            : builder.AddStandard14Font(Standard14Font.Helvetica);
+        var headingFont = hasTrueType
+            ? builder.AddTrueTypeFont(File.ReadAllBytes(arialBoldPath))
+            : builder.AddStandard14Font(Standard14Font.HelveticaBold);
+
+        // Página 1: Portadilla con título multilínea + sigla editorial corta + folio "2" a ~13% del borde (110pt de 842pt)
+        var p1 = builder.AddPage(PageSize.A4);
+        p1.AddText("EL CAMINO AL YO SUPERIOR", 18, new PdfPoint(120, 680), headingFont);
+        p1.AddText(hasTrueType ? "SEGÚN LOS KAHUNAS" : "SEGUN LOS KAHUNAS", 18, new PdfPoint(150, 654), headingFont);
+        p1.AddText("F E E U", 11, new PdfPoint(260, 220), bodyFont);
+        p1.AddText("2", 10, new PdfPoint(295, 110), bodyFont);
+
+        // Página 2: Capítulo con encabezado en 2 líneas + subsección 3.2.2. + oración cortada a mitad antes del folio "17" (a 115pt > 10%)
+        var p2 = builder.AddPage(PageSize.A4);
+        p2.AddText(hasTrueType ? "3. CONCEPTOS BÁSICOS DE LA" : "3. CONCEPTOS BASICOS DE LA", 16, new PdfPoint(72, 740), headingFont);
+        p2.AddText(hasTrueType ? "PSICOLOGÍA HUNA." : "PSICOLOGIA HUNA.", 16, new PdfPoint(72, 718), headingFont);
+        p2.AddText("3.2.2. EL UHANE O YO MEDIO.", 11, new PdfPoint(72, 675), headingFont);
+        p2.AddText(hasTrueType
+            ? "Es el yo medio quien programa la consciencia existente en el yo básico, imprimiendo en él las nociones del bien y del mal,"
+            : "Es el yo medio quien programa la consciencia existente en el yo basico, imprimiendo en el las nociones del bien y del mal,",
+            11, new PdfPoint(72, 640), bodyFont);
+        p2.AddText("17", 10, new PdfPoint(295, 115), bodyFont);
+
+        // Página 3: Continuación de la oración de pág. 2 + nuevo capítulo con título de 2 líneas + glifo duplicado É+E + corte antes de folio "28"
+        var p3 = builder.AddPage(PageSize.A4);
+        p3.AddText("de lo cierto o errado. Solamente el yo medio puede decidir con voluntad consciente.", 11, new PdfPoint(72, 740), bodyFont);
+        p3.AddText(hasTrueType ? "4. ¿CÓMO PONER" : "4. COMO PONER", 16, new PdfPoint(72, 680), headingFont);
+        p3.AddText(hasTrueType ? "EN PRÁCTICA EL HUNA?" : "EN PRACTICA EL HUNA?", 16, new PdfPoint(72, 658), headingFont);
+        if (hasTrueType)
+        {
+            p3.AddText("É", 11, new PdfPoint(72, 615), bodyFont);
+        }
+        p3.AddText(hasTrueType
+            ? "Ella actúa si esos conocimientos fuesen puestos en práctica con constancia."
+            : "EElla actua si esos conocimientos fuesen puestos en practica con constancia.",
+            11, new PdfPoint(72, 615), bodyFont);
+        p3.AddText("Como somos tres yoes en evolución diferente, Huna no condena que la persona intente", 11, new PdfPoint(72, 570), bodyFont);
+        p3.AddText("28", 10, new PdfPoint(295, 112), bodyFont);
+
+        // Página 4: Continuación de la frase ("obtener, usando sus principios...") + folio "29" a 112pt
+        var p4 = builder.AddPage(PageSize.A4);
+        p4.AddText("obtener, usando sus principios, bienes materiales respetando la ley de no perjudicar a nadie.", 11, new PdfPoint(72, 740), bodyFont);
+        p4.AddText("29", 10, new PdfPoint(295, 112), bodyFont);
+
+        string pdfPath = Path.Combine(_tempDir, "(Ceres Elisa Da Fonseca Rosas) - El camino al Yo Superior.pdf");
+        File.WriteAllBytes(pdfPath, builder.Build());
+
+        var converter = new PdfToEpubConverterService();
+        var result = await converter.ConvertAsync(new PdfConversionOptions
+        {
+            SourcePdfPath = pdfPath,
+            OutputDirectory = Path.Combine(_tempDir, "realworld_out"),
+            Language = "es"
+        });
+
+        // 1. El autor basura "SYSTEM" fue descartado y se infirió la autora real desde "(Autor) - Título"
+        Assert.Equal("Ceres Elisa Da Fonseca Rosas", result.Author);
+
+        // 2. La portadilla residual ("F E E U") no generó un capítulo basura truncado, y los 2 capítulos reales tienen títulos completos
+        using var engine = new EpubReaderEngine();
+        Assert.True(await engine.LoadAsync(result.OutputEpubPath));
+        var spine = engine.Spine;
+        Assert.Equal(2, spine.Count);
+
+        Assert.Contains("3. CONCEPTOS", spine[0].Title);
+        Assert.Contains("HUNA.", spine[0].Title);
+
+        Assert.Contains("4.", spine[1].Title);
+        Assert.Contains("PONER EN", spine[1].Title);
+        Assert.Contains("HUNA?", spine[1].Title);
+
+        // 3. El subtítulo 3.2.2 se renderizó como <h2> y el folio "17" NO se coló en mitad de la oración
+        string ch1Html = await engine.RenderChapterHtmlAsync(spine[0].Id, EpubTheme.Dark, 18, "Georgia", 1.6, 40);
+        Assert.Contains("<h2>3.2.2. EL UHANE O YO MEDIO.</h2>", ch1Html);
+        Assert.Contains("del bien y del mal, de lo cierto o errado.", ch1Html);
+        Assert.DoesNotContain("mal, 17 de", ch1Html);
+
+        // 4. En el capítulo 4: glifo duplicado corregido ("Ella"), oración continua sin corte entre páginas y sin folios "28" ni "29"
+        string ch2Html = await engine.RenderChapterHtmlAsync(spine[1].Id, EpubTheme.Dark, 18, "Georgia", 1.6, 40);
+        Assert.Contains("Ella act", ch2Html);
+        Assert.DoesNotContain("ÉElla", ch2Html);
+        Assert.DoesNotContain("EElla", ch2Html);
+        Assert.Contains("que la persona intente obtener, usando sus principios", ch2Html);
+        Assert.DoesNotContain("28 obtener", ch2Html);
+        Assert.DoesNotContain("<p>29</p>", ch2Html);
+    }
+
+    [Fact]
+    public async Task ConvertAsync_BodyLineStartingWithLowercaseParteAndWordPrinterTitle_DoesNotSplitMidSentenceOrKeepWordTitle()
+    {
+        var builder = new PdfDocumentBuilder();
+        builder.DocumentInformation.Title = "(Microsoft Word - Documento1.doc)";
+        builder.DocumentInformation.Author = "Usuario";
+
+        var bodyFont = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var headingFont = builder.AddStandard14Font(Standard14Font.HelveticaBold);
+
+        var p1 = builder.AddPage(PageSize.A4);
+        p1.AddText("1. INTRODUCCION PRACTICA", 16, new PdfPoint(72, 740), headingFont);
+        p1.AddText("Cuando una persona decide participar activamente y tomar", 11, new PdfPoint(72, 690), bodyFont);
+        p1.AddText("parte en la plegaria cotidiana obtiene serenidad constante.", 11, new PdfPoint(72, 674), bodyFont);
+        p1.AddText("BIBLIOGRAFIA", 16, new PdfPoint(72, 610), headingFont);
+        p1.AddText("INTRODUCTION TO HUNA", 12, new PdfPoint(72, 575), headingFont);
+        p1.AddText("SHORT TALKS ON HUNA", 12, new PdfPoint(72, 555), headingFont);
+
+        string pdfPath = Path.Combine(_tempDir, "(Autor Real) - Manual Practico.pdf");
+        File.WriteAllBytes(pdfPath, builder.Build());
+
+        var converter = new PdfToEpubConverterService();
+        var inspection = await converter.InspectAsync(pdfPath);
+        Assert.Null(inspection.DetectedTitle);
+        Assert.Equal("Autor Real", inspection.DetectedAuthor);
+
+        var result = await converter.ConvertAsync(new PdfConversionOptions
+        {
+            SourcePdfPath = pdfPath,
+            OutputDirectory = Path.Combine(_tempDir, "parte_out"),
+            Language = "es"
+        });
+
+        Assert.Equal("(Autor Real) - Manual Practico", result.Title);
+        Assert.Equal("Autor Real", result.Author);
+        Assert.Equal(2, result.ChapterCount);
+
+        using var engine = new EpubReaderEngine();
+        Assert.True(await engine.LoadAsync(result.OutputEpubPath));
+        Assert.Equal(2, engine.Spine.Count);
+        Assert.Equal("1. INTRODUCCION PRACTICA", engine.Spine[0].Title);
+        Assert.Equal("BIBLIOGRAFIA", engine.Spine[1].Title);
+
+        string ch1Html = await engine.RenderChapterHtmlAsync(engine.Spine[0].Id, EpubTheme.Dark, 18, "Georgia", 1.6, 40);
+        Assert.Contains("tomar parte en la plegaria cotidiana", ch1Html);
+    }
+
     private sealed class FakePdfRenderer : IPdfRendererService
     {
         public Task<int> GetPageCountAsync(string filePath, CancellationToken cancellationToken = default)
