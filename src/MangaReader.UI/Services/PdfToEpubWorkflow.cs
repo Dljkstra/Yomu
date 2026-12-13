@@ -10,9 +10,25 @@ namespace MangaReader.UI.Services;
 /// </summary>
 public static class PdfToEpubWorkflow
 {
+    private static int _isRunning;
+
     public static async Task RunInteractiveAsync(Book? sourceBook, XamlRoot? xamlRoot)
     {
         if (sourceBook == null || xamlRoot == null) return;
+        if (Interlocked.CompareExchange(ref _isRunning, 1, 0) != 0) return;
+
+        try
+        {
+            await RunInteractiveCoreAsync(sourceBook, xamlRoot);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isRunning, 0);
+        }
+    }
+
+    private static async Task RunInteractiveCoreAsync(Book sourceBook, XamlRoot xamlRoot)
+    {
         bool isEs = AppServices.Loc.IsSpanish;
 
         if (sourceBook.Format != FormatType.Pdf || string.IsNullOrWhiteSpace(sourceBook.FilePath) || !File.Exists(sourceBook.FilePath))

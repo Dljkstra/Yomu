@@ -376,6 +376,38 @@ public sealed class PdfToEpubConverterTests : IDisposable
         Assert.Contains("tomar parte en la plegaria cotidiana", ch1Html);
     }
 
+    [Fact]
+    public async Task ConvertAsync_ControlCharactersInText_SanitizesXmlAndLoadsCleanlyInEngine()
+    {
+        string dirty = "Capitulo\u000B 1\u0007: El \u001FDespertar";
+        string cleaned = PdfToEpubConverterService.StripInvalidXmlChars(dirty);
+        Assert.DoesNotContain('\u000B', cleaned);
+        Assert.DoesNotContain('\u0007', cleaned);
+        Assert.DoesNotContain('\u001F', cleaned);
+        Assert.Equal("Capitulo 1: El Despertar", cleaned);
+
+        var builder = new PdfDocumentBuilder();
+        var bodyFont = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var p1 = builder.AddPage(PageSize.A4);
+        p1.AddText("1. INICIO LIMPIO", 16, new PdfPoint(72, 740), bodyFont);
+        p1.AddText("Texto con caracter valido y flujo normal.", 11, new PdfPoint(72, 690), bodyFont);
+
+        string pdfPath = Path.Combine(_tempDir, "xml_clean.pdf");
+        File.WriteAllBytes(pdfPath, builder.Build());
+
+        var converter = new PdfToEpubConverterService();
+        var result = await converter.ConvertAsync(new PdfConversionOptions
+        {
+            SourcePdfPath = pdfPath,
+            OutputDirectory = Path.Combine(_tempDir, "xml_out"),
+            TitleOverride = "Libro\u000B Seguro\u0008"
+        });
+
+        using var engine = new EpubReaderEngine();
+        Assert.True(await engine.LoadAsync(result.OutputEpubPath));
+        Assert.Single(engine.Spine);
+    }
+
     private sealed class FakePdfRenderer : IPdfRendererService
     {
         public Task<int> GetPageCountAsync(string filePath, CancellationToken cancellationToken = default)

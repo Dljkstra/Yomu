@@ -487,10 +487,21 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 lastBookmarkPageApplied = line.PageNumber;
                 StartNewChapter(bmTitle);
 
-                if (string.Equals(NormalizeHeaderSignature(line.Text), NormalizeHeaderSignature(bmTitle), StringComparison.OrdinalIgnoreCase))
+                if (MatchesBookmarkHeaderLine(line.Text, bmTitle))
                 {
                     continue;
                 }
+            }
+            else if (hasExplicitBookmarks &&
+                     line.PageNumber == lastBookmarkPageApplied &&
+                     currentChapter != null &&
+                     currentChapter.Blocks.Count == 0 &&
+                     currentPara.Length == 0 &&
+                     MatchesBookmarkHeaderLine(line.Text, currentChapter.Title))
+            {
+                // Si la línea 1 era el número del capítulo ("1") y la línea 2 era el título ("¿Qué es huna?"),
+                // evitar duplicar el título del marcador dentro del cuerpo del capítulo.
+                continue;
             }
 
             // 2. Manejo especial dentro de SUMARIO / ÍNDICE para no cortar entradas con puntos guía
@@ -1728,10 +1739,69 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
     }
 
     private static string CollapseSpaces(string text)
-        => Regex.Replace(text ?? string.Empty, @"\s+", " ").Trim();
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        string cleaned = StripInvalidXmlChars(text);
+        return Regex.Replace(cleaned, @"\s+", " ").Trim();
+    }
+
+    public static string StripInvalidXmlChars(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+
+        var sb = new StringBuilder(value.Length);
+        for (int i = 0; i < value.Length; i++)
+        {
+            char ch = value[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                {
+                    sb.Append(ch);
+                    sb.Append(value[i + 1]);
+                    i++;
+                }
+                continue;
+            }
+            if (char.IsLowSurrogate(ch))
+                continue;
+
+            // XML 1.0 permite únicamente: #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD]
+            if (ch == '\t' || ch == '\n' || ch == '\r' ||
+                (ch >= 0x20 && ch <= 0xD7FF) ||
+                (ch >= 0xE000 && ch <= 0xFFFD))
+            {
+                sb.Append(ch);
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static bool MatchesBookmarkHeaderLine(string lineText, string bookmarkTitle)
+    {
+        string lineSig = NormalizeHeaderSignature(lineText);
+        string bmSig = NormalizeHeaderSignature(bookmarkTitle);
+        if (lineSig.Length > 0 && string.Equals(lineSig, bmSig, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Caso típico: marcador "1. ¿Qué es huna?" y primera línea de página "1" (o "1.")
+        if (PureFolioRegex.IsMatch(lineText.Trim()) &&
+            TryExtractLeadingTopNumber(bookmarkTitle, out int bmNum) &&
+            int.TryParse(lineText.Trim().Trim('.', '-', '–', '—', ' '), out int lineNum) &&
+            bmNum == lineNum)
+        {
+            return true;
+        }
+
+        // Caso típico: marcador "1. ¿Qué es huna?" y segunda línea de página "¿Qué es huna?"
+        if (lineSig.Length >= 4 && bmSig.Length > lineSig.Length && bmSig.EndsWith(lineSig, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return false;
+    }
 
     private static string XmlEscape(string? value)
-        => WebUtility.HtmlEncode(value ?? string.Empty);
+        => WebUtility.HtmlEncode(StripInvalidXmlChars(value));
 
     private static string SanitizeFileName(string name)
     {
