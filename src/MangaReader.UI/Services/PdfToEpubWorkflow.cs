@@ -58,8 +58,7 @@ public static class PdfToEpubWorkflow
 
         if (!inspection.HasSelectableText)
         {
-            bool ocrAvailable = AppServices.OcrExtractor.IsAvailable;
-            if (!ocrAvailable)
+            if (!AppServices.OcrExtractor.IsAvailable)
             {
                 await ShowMessageAsync(
                     xamlRoot,
@@ -69,41 +68,97 @@ public static class PdfToEpubWorkflow
                         : "This PDF contains scanned image pages without selectable text, and Windows OCR is not available on this system. Your original PDF remains untouched.");
                 return;
             }
-
-            var ocrConfirm = new ContentDialog
-            {
-                Title = isEs ? "PDF escaneado detectado" : "Scanned PDF detected",
-                Content = isEs
-                    ? $"Este documento ({inspection.PageCount} páginas) no tiene texto seleccionable (son imágenes escaneadas).\n\n¿Deseas generar la copia EPUB reconociendo el texto mediante Windows OCR offline? El PDF original no se modificará."
-                    : $"This document ({inspection.PageCount} pages) has no selectable text (scanned images).\n\nWould you like to create the EPUB copy using offline Windows OCR? Your original PDF will not be modified.",
-                PrimaryButtonText = isEs ? "Convertir con OCR" : "Convert with OCR",
-                CloseButtonText = isEs ? "Cancelar" : "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-                XamlRoot = xamlRoot
-            };
-
-            if (await ocrConfirm.ShowAsync() != ContentDialogResult.Primary)
-                return;
-
             useOcr = true;
+        }
+
+        string? cleanAuthor = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(sourceBook.Author)
+            ?? inspection.DetectedAuthor;
+        string initialRawTitle = !string.IsNullOrWhiteSpace(inspection.DetectedTitle)
+            ? inspection.DetectedTitle!
+            : sourceBook.Title;
+        string cleanInitialTitle = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanDisplayTitle(initialRawTitle, cleanAuthor);
+        if (string.IsNullOrWhiteSpace(cleanInitialTitle))
+            cleanInitialTitle = Path.GetFileNameWithoutExtension(sourceBook.FilePath);
+
+        var titleBox = new TextBox
+        {
+            Header = isEs ? "Título del libro" : "Book title",
+            Text = cleanInitialTitle,
+            PlaceholderText = isEs ? "Ej. El camino al Yo Superior" : "Book title"
+        };
+        var authorBox = new TextBox
+        {
+            Header = isEs ? "Autor" : "Author",
+            Text = cleanAuthor ?? string.Empty,
+            PlaceholderText = isEs ? "Opcional" : "Optional"
+        };
+        var languageCombo = new ComboBox
+        {
+            Header = isEs ? "Idioma del EPUB" : "EPUB language",
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        languageCombo.Items.Add(new ComboBoxItem { Content = "Español (es)", Tag = "es" });
+        languageCombo.Items.Add(new ComboBoxItem { Content = "English (en)", Tag = "en" });
+        languageCombo.SelectedIndex = isEs ? 0 : 1;
+
+        var autoOpenCheck = new CheckBox
+        {
+            Content = isEs ? "Abrir EPUB automáticamente al terminar" : "Open EPUB automatically when finished",
+            IsChecked = false
+        };
+
+        var setupPanel = new StackPanel { Spacing = 10, MinWidth = 360 };
+        if (useOcr)
+        {
+            setupPanel.Children.Add(new InfoBar
+            {
+                IsOpen = true,
+                IsClosable = false,
+                Severity = InfoBarSeverity.Informational,
+                Title = isEs ? "PDF escaneado" : "Scanned PDF",
+                Message = isEs
+                    ? $"Se usará Windows OCR offline sobre {inspection.PageCount} páginas. El PDF original no se modificará."
+                    : $"Offline Windows OCR will be used across {inspection.PageCount} pages. Your original PDF stays untouched."
+            });
         }
         else if (inspection.IsComplexLayout)
         {
-            var complexConfirm = new ContentDialog
+            setupPanel.Children.Add(new InfoBar
             {
-                Title = isEs ? "Maquetación compleja detectada" : "Complex layout detected",
-                Content = isEs
-                    ? "Este PDF parece usar varias columnas o tablas densas. Ese tipo de edición suele leerse mejor en su formato PDF original, aunque puedes crear una copia EPUB fluida igualmente (sin alterar tu PDF)."
-                    : "This PDF appears to use multiple columns or dense tables. Such layouts usually read better in the original PDF format, though you can still create a reflowable EPUB copy (without altering your PDF).",
-                PrimaryButtonText = isEs ? "Crear copia EPUB" : "Create EPUB copy",
-                CloseButtonText = isEs ? "Cancelar" : "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-                XamlRoot = xamlRoot
-            };
-
-            if (await complexConfirm.ShowAsync() != ContentDialogResult.Primary)
-                return;
+                IsOpen = true,
+                IsClosable = false,
+                Severity = InfoBarSeverity.Informational,
+                Title = isEs ? "Maquetación en columnas detectada" : "Multi-column layout detected",
+                Message = isEs
+                    ? "Se ordenará el texto por columnas automáticamente manteniendo intacto tu PDF original."
+                    : "Columns will be reordered automatically while keeping your original PDF intact."
+            });
         }
+
+        setupPanel.Children.Add(titleBox);
+        setupPanel.Children.Add(authorBox);
+        setupPanel.Children.Add(languageCombo);
+        setupPanel.Children.Add(autoOpenCheck);
+
+        var setupDialog = new ContentDialog
+        {
+            Title = isEs ? "Convertir PDF a EPUB" : "Convert PDF to EPUB",
+            Content = setupPanel,
+            PrimaryButtonText = useOcr
+                ? (isEs ? "Convertir con OCR" : "Convert with OCR")
+                : (isEs ? "Crear copia EPUB" : "Create EPUB copy"),
+            CloseButtonText = isEs ? "Cancelar" : "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = xamlRoot
+        };
+
+        if (await setupDialog.ShowAsync() != ContentDialogResult.Primary)
+            return;
+
+        string chosenTitle = string.IsNullOrWhiteSpace(titleBox.Text) ? cleanInitialTitle : titleBox.Text.Trim();
+        string? chosenAuthor = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(authorBox.Text);
+        string chosenLanguage = (languageCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? (isEs ? "es" : "en");
+        bool openAutomatically = autoOpenCheck.IsChecked == true;
 
         string targetDir = ResolveWritableOutputDirectory(sourceBook.FilePath);
         using var cts = new CancellationTokenSource();
@@ -154,10 +209,10 @@ public static class PdfToEpubWorkflow
         {
             SourcePdfPath = sourceBook.FilePath,
             OutputDirectory = targetDir,
-            TitleOverride = sourceBook.Title,
-            AuthorOverride = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(sourceBook.Author),
+            TitleOverride = chosenTitle,
+            AuthorOverride = chosenAuthor,
             CoverImagePath = sourceBook.CoverPath,
-            Language = isEs ? "es" : "en",
+            Language = chosenLanguage,
             UseOcrFallbackIfScanned = useOcr
         };
 
@@ -195,6 +250,12 @@ public static class PdfToEpubWorkflow
         // Registrar o actualizar el nuevo EPUB en la biblioteca de libros
         Book epubBook = await RegisterConvertedBookAsync(sourceBook, result);
         MainPage.Instance?.RequestRefreshLibraries();
+
+        if (openAutomatically)
+        {
+            MainPage.Instance?.OpenConvertedEpub(epubBook);
+            return;
+        }
 
         var doneDialog = new ContentDialog
         {

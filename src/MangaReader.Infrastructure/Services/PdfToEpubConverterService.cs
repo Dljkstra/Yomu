@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using MangaReader.Domain.Interfaces;
@@ -14,9 +15,9 @@ namespace MangaReader.Infrastructure.Services;
 
 /// <summary>
 /// Conversor 100% offline de libros PDF a EPUB 3 fluido.
-/// Abre el PDF original estrictamente en modo solo lectura, deduplica glifos superpuestos,
-/// filtra encabezados/folios en márgenes reales, fusiona títulos multilínea, jerarquiza
-/// capítulos (h1) y subtítulos (h2), equilibra secciones largas y auto-valida el EPUB resultante.
+/// Abre el PDF original estrictamente en modo solo lectura, conserva estilos (cursiva/negrita),
+/// citas, listas, notas al pie, imágenes embebidas, índice navegable, lectura en 2 columnas,
+/// filtrado de folios/encabezados y auto-validación estricta con VersOne.Epub.
 /// </summary>
 public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 {
@@ -71,12 +72,28 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         @"^(?:.{2,}?\.{3,}\s*\d{1,4}|\d{1,2}(?:\.\d{1,2})*\.?\s+.{4,}?\s{2,}\d{1,4})\s*$",
         RegexOptions.Compiled);
 
+    private static readonly Regex TocTrailingPageRegex = new(
+        @"(?:\s*\.{2,}\s*\d{1,4}\s*$|\s{2,}\d{1,4}\s*$)",
+        RegexOptions.Compiled);
+
     private static readonly Regex SpacedSingleLettersRegex = new(
         @"^(?:[\p{L}]\s+){2,}[\p{L}]\s*$",
         RegexOptions.Compiled);
 
     private static readonly Regex LeadingParenthesizedAuthorRegex = new(
         @"^\(\s*(?<author>[\p{L}][\p{L}\s.,'\-]{2,58})\s*\)\s*[-–—]\s*(?<rest>.+)$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex BulletListStartRegex = new(
+        @"^(?:[•◦▪▫●○►▸‣]|\*(?=\s)|[-–](?=\s))\s+(?<body.+)$".Replace("(?<body.+)", "(?<body >.+)").Replace(" ", ""),
+        RegexOptions.Compiled);
+
+    private static readonly Regex OrderedListStartRegex = new(
+        @"^(?<num>\d{1,3})[.)]\s+(?<body>.+)$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex FootnoteStartRegex = new(
+        @"^(?:\[\d{1,3}\]|\(\d{1,3}\)|\d{1,3}[.)]\s+|[*†‡§]\s*)(?<body>.+)$",
         RegexOptions.Compiled);
 
     private static readonly Regex DigitsStripRegex = new(@"\d+", RegexOptions.Compiled);
@@ -98,21 +115,48 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         _ocrExtractor = ocrExtractor;
     }
 
+    [Flags]
+    private enum InlineStyle
+    {
+        None = 0,
+        Italic = 1,
+        Bold = 2,
+        BoldItalic = Italic | Bold
+    }
+
+    private sealed record StyledRun(string Text, InlineStyle Style);
+
     private sealed record ExtractedLine(
         int PageNumber,
         string Text,
+        IReadOnlyList<StyledRun> Runs,
         double Left,
         double Right,
         double Bottom,
         double Top,
         double FontSize,
         double PageWidth,
-        double PageHeight);
+        double PageHeight,
+        int ColumnIndex = 0);
+
+    private sealed record ExtractedImage(
+        int PageNumber,
+        double Top,
+        double Bottom,
+        byte[] Bytes,
+        string Extension,
+        string MimeType,
+        string ContentHash);
 
     private enum BlockKind
     {
         Paragraph,
-        Subheading
+        Subheading,
+        Quote,
+        BulletListItem,
+        OrderedListItem,
+        Image,
+        TocLink
     }
 
     private enum HeadingKind
@@ -122,15 +166,38 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         Subheading
     }
 
-    private sealed record ContentBlock(BlockKind Kind, string Text);
+    private sealed record ContentBlock(
+        BlockKind Kind,
+        string Text,
+        IReadOnlyList<StyledRun>? Runs = null,
+        string? TargetHref = null,
+        string? ImageId = null,
+        int ListNumber = 0);
+
+    private sealed class EmbeddedImageAsset
+    {
+        public required string Id { get; init; }
+        public required string Href { get; init; }
+        public required string MimeType { get; init; }
+        public required byte[] Bytes { get; init; }
+    }
 
     private sealed class ChapterDraft
     {
         public required string Title { get; set; }
         public List<ContentBlock> Blocks { get; } = new();
+        public List<string> Footnotes { get; } = new();
 
-        public int ParagraphCount => Blocks.Count(b => b.Kind == BlockKind.Paragraph);
+        public int ParagraphCount => Blocks.Count(b => b.Kind is BlockKind.Paragraph or BlockKind.Quote or BlockKind.BulletListItem or BlockKind.OrderedListItem or BlockKind.TocLink);
         public int TotalTextChars => Blocks.Sum(b => b.Text.Length);
+    }
+
+    private sealed class ExtractedBookContent
+    {
+        public List<ChapterDraft> Chapters { get; set; } = new();
+        public List<EmbeddedImageAsset> Images { get; } = new();
+        public bool AllowBoldSpans { get; set; } = true;
+        public bool AllowItalicSpans { get; set; } = true;
     }
 
     public Task<PdfInspectionResult> InspectAsync(string pdfPath, CancellationToken cancellationToken = default)
@@ -187,11 +254,16 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             bool hasSelectableText = avgChars >= 25 || textPagesCount >= Math.Max(1, sampleIndices.Count / 3);
             bool isComplex = textPagesCount >= 2 && ((double)multiColumnPages / textPagesCount) >= 0.4;
 
-            string? title = CleanTitleValue(doc.Information?.Title);
             string? author = CleanAuthorValue(doc.Information?.Author);
             if (string.IsNullOrWhiteSpace(author))
             {
                 author = TryInferAuthorFromFileName(pdfPath);
+            }
+
+            string? title = CleanTitleValue(doc.Information?.Title);
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                title = CleanDisplayTitle(title, author);
             }
 
             return new PdfInspectionResult
@@ -223,18 +295,22 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (inspection.PageCount <= 0)
             throw new InvalidOperationException("El archivo PDF no contiene páginas válidas.");
 
-        string bookTitle = !string.IsNullOrWhiteSpace(options.TitleOverride)
+        string? bookAuthor = CleanAuthorValue(options.AuthorOverride)
+            ?? inspection.DetectedAuthor
+            ?? TryInferAuthorFromTitleOrPath(options.TitleOverride ?? string.Empty, options.SourcePdfPath);
+
+        string rawTitle = !string.IsNullOrWhiteSpace(options.TitleOverride)
             ? options.TitleOverride!.Trim()
             : (!string.IsNullOrWhiteSpace(inspection.DetectedTitle)
                 ? inspection.DetectedTitle!
                 : Path.GetFileNameWithoutExtension(options.SourcePdfPath));
 
-        string? bookAuthor = CleanAuthorValue(options.AuthorOverride)
-            ?? inspection.DetectedAuthor
-            ?? TryInferAuthorFromTitleOrPath(bookTitle, options.SourcePdfPath);
+        string bookTitle = CleanDisplayTitle(rawTitle, bookAuthor);
+        if (string.IsNullOrWhiteSpace(bookTitle))
+            bookTitle = Path.GetFileNameWithoutExtension(options.SourcePdfPath);
 
         bool useOcr = false;
-        List<ChapterDraft> chapters;
+        ExtractedBookContent content;
 
         if (!inspection.HasSelectableText)
         {
@@ -245,17 +321,22 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             }
 
             useOcr = true;
-            chapters = await ExtractChaptersWithOcrAsync(options.SourcePdfPath, inspection.PageCount, bookTitle, progress, cancellationToken);
+            content = new ExtractedBookContent
+            {
+                Chapters = await ExtractChaptersWithOcrAsync(options.SourcePdfPath, inspection.PageCount, bookTitle, progress, cancellationToken),
+                AllowBoldSpans = false,
+                AllowItalicSpans = false
+            };
         }
         else
         {
-            chapters = await Task.Run(
-                () => ExtractChaptersFromTextPdf(options.SourcePdfPath, bookTitle, progress, cancellationToken),
+            content = await Task.Run(
+                () => ExtractBookFromTextPdf(options.SourcePdfPath, bookTitle, progress, cancellationToken),
                 cancellationToken);
         }
 
-        chapters = chapters.Where(c => c.Blocks.Count > 0).ToList();
-        if (chapters.Count == 0)
+        content.Chapters = content.Chapters.Where(c => c.Blocks.Count > 0 || c.Footnotes.Count > 0).ToList();
+        if (content.Chapters.Count == 0)
         {
             throw new InvalidOperationException("No se pudo extraer contenido de texto legible del PDF.");
         }
@@ -274,7 +355,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             await Task.Run(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                WriteEpubArchive(tempPath, bookTitle, bookAuthor, options.Language, chapters, coverData);
+                WriteEpubArchive(tempPath, bookTitle, bookAuthor, options.Language, content, coverData);
             }, cancellationToken);
 
             // Auto-verificación estricta con VersOne.Epub antes de publicar el archivo final
@@ -292,7 +373,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 OutputEpubPath = finalPath,
                 Title = bookTitle,
                 Author = bookAuthor,
-                ChapterCount = chapters.Count,
+                ChapterCount = content.Chapters.Count,
                 SourcePageCount = inspection.PageCount,
                 UsedOcr = useOcr
             };
@@ -345,7 +426,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         return chapters;
     }
 
-    private static List<ChapterDraft> ExtractChaptersFromTextPdf(
+    private static ExtractedBookContent ExtractBookFromTextPdf(
         string pdfPath,
         string bookTitle,
         IProgress<PdfConversionProgress>? progress,
@@ -356,6 +437,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
         int totalPages = doc.NumberOfPages;
         var allPagesLines = new List<List<ExtractedLine>>(totalPages);
+        var allPagesImages = new List<List<ExtractedImage>>(totalPages);
         var bookmarkTitlesByPage = ExtractBookmarkMap(doc);
 
         for (int p = 1; p <= totalPages; p++)
@@ -368,25 +450,47 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
             var page = doc.GetPage(p);
             allPagesLines.Add(ExtractPageLines(page, p));
+            allPagesImages.Add(ExtractPageImages(page, p));
         }
 
         var filteredLines = FilterHeadersAndFooters(allPagesLines);
-        if (filteredLines.Count == 0) return new List<ChapterDraft>();
+        if (filteredLines.Count == 0) return new ExtractedBookContent();
 
         double bodyFontSize = ComputeMedian(filteredLines.Select(l => l.FontSize));
         if (bodyFontSize <= 0) bodyFontSize = 11.0;
 
-        // Pre-fusión de títulos y subtítulos que ocupan 2 a 4 líneas consecutivas
-        var coalescedLines = CoalesceMultiLineHeadings(filteredLines, bodyFontSize);
-        if (coalescedLines.Count == 0) return new List<ChapterDraft>();
+        // Separar notas al pie de página antes de unir párrafos entre saltos de página
+        var (bodyLines, footnotesByPage) = SeparateFootnotes(filteredLines, bodyFontSize);
+        if (bodyLines.Count == 0) bodyLines = filteredLines;
 
-        double leftMargin = ComputePercentile(coalescedLines.Select(l => l.Left), 0.15);
-        double rightMargin = ComputePercentile(coalescedLines.Select(l => l.Right), 0.85);
+        // Detectar si el PDF entero usa una fuente Bold o Italic como cuerpo por defecto
+        var (allowBold, allowItalic) = ComputeEffectiveInlineStyles(bodyLines);
+
+        // Pre-fusión de títulos y subtítulos que ocupan 2 a 4 líneas consecutivas
+        var coalescedLines = CoalesceMultiLineHeadings(bodyLines, bodyFontSize);
+        if (coalescedLines.Count == 0) return new ExtractedBookContent();
+
+        // Filtrar imágenes repetidas en múltiples páginas (logos, encabezados gráficos, marcas de agua)
+        var imagesByPage = FilterAndIndexEmbeddedImages(allPagesImages, out var embeddedAssets);
+
+        // Márgenes de cuerpo para columnas completas (ColumnIndex == 0) o por columna
+        var singleColLines = coalescedLines.Where(l => l.ColumnIndex == 0).ToList();
+        var marginSample = singleColLines.Count >= 10 ? singleColLines : coalescedLines;
+        double leftMargin = ComputePercentile(marginSample.Select(l => l.Left), 0.15);
+        double rightMargin = ComputePercentile(marginSample.Select(l => l.Right), 0.85);
+
+        var leftColLines = coalescedLines.Where(l => l.ColumnIndex == 1).ToList();
+        var rightColLines = coalescedLines.Where(l => l.ColumnIndex == 2).ToList();
+        double leftColLeftMargin = leftColLines.Count > 0 ? ComputePercentile(leftColLines.Select(l => l.Left), 0.15) : leftMargin;
+        double leftColRightMargin = leftColLines.Count > 0 ? ComputePercentile(leftColLines.Select(l => l.Right), 0.85) : rightMargin;
+        double rightColLeftMargin = rightColLines.Count > 0 ? ComputePercentile(rightColLines.Select(l => l.Left), 0.15) : leftMargin;
+        double rightColRightMargin = rightColLines.Count > 0 ? ComputePercentile(rightColLines.Select(l => l.Right), 0.85) : rightMargin;
 
         var samePageGaps = new List<double>();
         for (int i = 1; i < coalescedLines.Count; i++)
         {
-            if (coalescedLines[i].PageNumber == coalescedLines[i - 1].PageNumber)
+            if (coalescedLines[i].PageNumber == coalescedLines[i - 1].PageNumber &&
+                coalescedLines[i].ColumnIndex == coalescedLines[i - 1].ColumnIndex)
             {
                 double gap = coalescedLines[i - 1].Bottom - coalescedLines[i].Top;
                 if (gap >= -2 && gap <= bodyFontSize * 4)
@@ -398,12 +502,14 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         bool hasExplicitBookmarks = bookmarkTitlesByPage.Count > 0;
         var chapters = new List<ChapterDraft>();
         ChapterDraft? currentChapter = null;
-        var currentPara = new StringBuilder();
+        var currentParaRuns = new List<StyledRun>();
+        var currentParaLines = new List<ExtractedLine>();
         ExtractedLine? prevBodyLine = null;
         int lastBookmarkPageApplied = -1;
         bool inTocSection = false;
         bool inBibliographySection = false;
         int tocStartPage = -1;
+        var emittedImagePages = new HashSet<string>(StringComparer.Ordinal);
 
         void EnsureCurrentChapter()
         {
@@ -419,13 +525,100 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
         void FlushParagraph()
         {
-            if (currentPara.Length == 0) return;
-            string pText = CollapseSpaces(currentPara.ToString());
-            currentPara.Clear();
+            if (currentParaRuns.Count == 0)
+            {
+                currentParaLines.Clear();
+                return;
+            }
+
+            string pText = CollapseSpaces(string.Concat(currentParaRuns.Select(r => r.Text)));
+            var normalizedRuns = NormalizeRuns(currentParaRuns);
+            var linesSnapshot = currentParaLines.ToList();
+            currentParaRuns.Clear();
+            currentParaLines.Clear();
+
             if (string.IsNullOrWhiteSpace(pText)) return;
 
             EnsureCurrentChapter();
-            currentChapter!.Blocks.Add(new ContentBlock(BlockKind.Paragraph, pText));
+
+            // Detectar cita en bloque (sangrada significativamente por ambos lados)
+            bool isBlockQuote = linesSnapshot.Count >= 1 &&
+                                linesSnapshot.All(l => l.ColumnIndex == 0) &&
+                                rightMargin > leftMargin + bodyFontSize * 8 &&
+                                linesSnapshot.All(l => l.Left >= leftMargin + bodyFontSize * 1.4 &&
+                                                       l.Right <= rightMargin - bodyFontSize * 1.2) &&
+                                !BulletListStartRegex.IsMatch(pText) &&
+                                !OrderedListStartRegex.IsMatch(pText) &&
+                                pText.Length >= 25;
+
+            if (isBlockQuote)
+            {
+                currentChapter!.Blocks.Add(new ContentBlock(BlockKind.Quote, pText, normalizedRuns));
+                return;
+            }
+
+            // Detectar viñeta de lista no ordenada (sin afectar raya española de diálogo '—')
+            if (!inTocSection)
+            {
+                var bulletMatch = BulletListStartRegex.Match(pText);
+                if (bulletMatch.Success && !pText.StartsWith("—"))
+                {
+                    string bodyText = bulletMatch.Groups["body"].Value.Trim();
+                    int prefixLen = pText.Length - bodyText.Length;
+                    var strippedRuns = TrimLeadingCharsFromRuns(normalizedRuns, prefixLen);
+                    currentChapter!.Blocks.Add(new ContentBlock(BlockKind.BulletListItem, bodyText, strippedRuns));
+                    return;
+                }
+            }
+
+            currentChapter!.Blocks.Add(new ContentBlock(BlockKind.Paragraph, pText, normalizedRuns));
+        }
+
+        void EmitImagesAbove(int pageNumber, double minTop)
+        {
+            if (!imagesByPage.TryGetValue(pageNumber, out var imgs)) return;
+            foreach (var img in imgs)
+            {
+                if (img.Top < minTop) continue;
+                string key = $"{pageNumber}_{img.Top:F1}_{img.ContentHash}";
+                if (!emittedImagePages.Add(key)) continue;
+
+                FlushParagraph();
+                EnsureCurrentChapter();
+                if (embeddedAssets.TryGetValue(img.ContentHash, out var asset))
+                {
+                    currentChapter!.Blocks.Add(new ContentBlock(BlockKind.Image, "Ilustración", ImageId: asset.Id));
+                }
+            }
+        }
+
+        void EmitRemainingPageImages(int pageNumber)
+        {
+            if (!imagesByPage.TryGetValue(pageNumber, out var imgs)) return;
+            foreach (var img in imgs)
+            {
+                string key = $"{pageNumber}_{img.Top:F1}_{img.ContentHash}";
+                if (!emittedImagePages.Add(key)) continue;
+
+                FlushParagraph();
+                EnsureCurrentChapter();
+                if (embeddedAssets.TryGetValue(img.ContentHash, out var asset))
+                {
+                    currentChapter!.Blocks.Add(new ContentBlock(BlockKind.Image, "Ilustración", ImageId: asset.Id));
+                }
+            }
+        }
+
+        void AttachPageFootnotes(int pageNumber)
+        {
+            if (!footnotesByPage.TryGetValue(pageNumber, out var notes) || notes.Count == 0)
+                return;
+            EnsureCurrentChapter();
+            foreach (string fn in notes)
+            {
+                if (!string.IsNullOrWhiteSpace(fn))
+                    currentChapter!.Footnotes.Add(fn);
+            }
         }
 
         void AddSubheading(string subtitle)
@@ -448,8 +641,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
             if (currentChapter != null && currentChapter.Blocks.Count == 0)
             {
-                // Nunca sobrescribir destructivamente un título previo real (p. ej. en portada/portadilla);
-                // conservar el título anterior como subtítulo si no era el marcador genérico "Inicio".
                 if (!string.Equals(currentChapter.Title, "Inicio", StringComparison.OrdinalIgnoreCase) &&
                     !string.Equals(currentChapter.Title, cleanTitle, StringComparison.OrdinalIgnoreCase))
                 {
@@ -472,12 +663,25 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             prevBodyLine = null;
         }
 
+        int currentPageTracked = -1;
         for (int i = 0; i < coalescedLines.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
             var line = coalescedLines[i];
             ExtractedLine? prevLine = i > 0 ? coalescedLines[i - 1] : null;
             ExtractedLine? nextLine = i + 1 < coalescedLines.Count ? coalescedLines[i + 1] : null;
+
+            if (currentPageTracked != -1 && line.PageNumber != currentPageTracked)
+            {
+                EmitRemainingPageImages(currentPageTracked);
+                AttachPageFootnotes(currentPageTracked);
+            }
+            currentPageTracked = line.PageNumber;
+
+            if (line.ColumnIndex == 0)
+            {
+                EmitImagesAbove(line.PageNumber, line.Top);
+            }
 
             // 1. Corte por marcador nativo del PDF al entrar a la página correspondiente
             if (hasExplicitBookmarks &&
@@ -496,15 +700,13 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                      line.PageNumber == lastBookmarkPageApplied &&
                      currentChapter != null &&
                      currentChapter.Blocks.Count == 0 &&
-                     currentPara.Length == 0 &&
+                     currentParaRuns.Count == 0 &&
                      MatchesBookmarkHeaderLine(line.Text, currentChapter.Title))
             {
-                // Si la línea 1 era el número del capítulo ("1") y la línea 2 era el título ("¿Qué es huna?"),
-                // evitar duplicar el título del marcador dentro del cuerpo del capítulo.
                 continue;
             }
 
-            // 2. Manejo especial dentro de SUMARIO / ÍNDICE para no cortar entradas con puntos guía
+            // 2. Manejo especial dentro de SUMARIO / ÍNDICE
             if (inTocSection)
             {
                 if (tocStartPage < 0) tocStartPage = line.PageNumber;
@@ -516,14 +718,15 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
                 if (isTocLine || wrapsIntoNextTocLine)
                 {
-                    if (currentPara.Length > 0)
+                    if (currentParaRuns.Count > 0)
                     {
-                        AppendLineWithDehyphenation(currentPara, line.Text);
+                        AppendStyledLineWithDehyphenation(currentParaRuns, line.Runs);
                     }
                     else
                     {
-                        currentPara.Append(line.Text);
+                        currentParaRuns.AddRange(line.Runs);
                     }
+                    currentParaLines.Add(line);
 
                     if (isTocLine)
                     {
@@ -537,7 +740,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                     continue;
                 }
 
-                // Si cambiamos de página o aparece un encabezado real fuera de entradas del índice, salimos del modo TOC
                 if (line.PageNumber > tocStartPage || ClassifyHeading(line, prevLine, nextLine, bodyFontSize, medianGap, bookTitle) != HeadingKind.None)
                 {
                     inTocSection = false;
@@ -553,7 +755,8 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 if (!explicitMajorAfterBib && bibHeading != HeadingKind.None)
                 {
                     FlushParagraph();
-                    currentPara.Append(line.Text);
+                    currentParaRuns.AddRange(line.Runs);
+                    currentParaLines.Add(line);
                     FlushParagraph();
                     prevBodyLine = null;
                     continue;
@@ -566,9 +769,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 var headingKind = ClassifyHeading(line, prevLine, nextLine, bodyFontSize, medianGap, bookTitle);
                 if (headingKind == HeadingKind.Chapter)
                 {
-                    // En la portadilla (página 1), evitar partir cada línea grande en capítulos distintos;
-                    // y si dentro del capítulo N reaparece una figura/encabezado con el mismo número "N.", tratarlo como subtítulo interno.
-                    if ((line.PageNumber == 1 && currentChapter != null && chapters.Count == 1 && currentChapter.ParagraphCount == 0 && currentPara.Length == 0) ||
+                    if ((line.PageNumber == 1 && currentChapter != null && chapters.Count == 1 && currentChapter.ParagraphCount == 0 && currentParaRuns.Count == 0) ||
                         (currentChapter != null && IsSameLeadingChapterNumber(currentChapter.Title, line.Text)))
                     {
                         AddSubheading(line.Text);
@@ -589,7 +790,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             }
             else
             {
-                // Incluso con marcadores PDF, reconocer subsecciones internas (p. ej. 3.2.2. ...) como <h2>
                 if (ClassifyHeading(line, prevLine, nextLine, bodyFontSize, medianGap, bookTitle) == HeadingKind.Subheading)
                 {
                     AddSubheading(line.Text);
@@ -597,31 +797,254 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 }
             }
 
-            // 4. Reconstrucción de párrafos fluidos (incluyendo continuación limpia entre páginas)
-            if (currentPara.Length == 0)
+            // 4. Reconstrucción de párrafos fluidos con estilos inline
+            if (currentParaRuns.Count == 0)
             {
-                currentPara.Append(line.Text);
+                currentParaRuns.AddRange(line.Runs);
+                currentParaLines.Add(line);
                 prevBodyLine = line;
                 continue;
             }
 
-            bool startNewPara = ShouldStartNewParagraph(prevBodyLine!, line, bodyFontSize, medianGap, leftMargin, rightMargin);
+            double effLeft = line.ColumnIndex == 1 ? leftColLeftMargin : (line.ColumnIndex == 2 ? rightColLeftMargin : leftMargin);
+            double effRight = line.ColumnIndex == 1 ? leftColRightMargin : (line.ColumnIndex == 2 ? rightColRightMargin : rightMargin);
+
+            bool startNewPara = ShouldStartNewParagraph(prevBodyLine!, line, bodyFontSize, medianGap, effLeft, effRight);
             if (startNewPara)
             {
                 FlushParagraph();
-                currentPara.Append(line.Text);
+                currentParaRuns.AddRange(line.Runs);
+                currentParaLines.Add(line);
             }
             else
             {
-                AppendLineWithDehyphenation(currentPara, line.Text);
+                AppendStyledLineWithDehyphenation(currentParaRuns, line.Runs);
+                currentParaLines.Add(line);
             }
 
             prevBodyLine = line;
         }
 
         FlushParagraph();
+        if (currentPageTracked != -1)
+        {
+            EmitRemainingPageImages(currentPageTracked);
+            AttachPageFootnotes(currentPageTracked);
+        }
 
-        return BalanceAndCleanChapters(chapters, bookTitle);
+        var finalChapters = BalanceAndCleanChapters(chapters, bookTitle);
+        UpgradeOrderedListsInChapters(finalChapters);
+        LinkTocEntriesToChapters(finalChapters);
+
+        var usedImageIds = finalChapters
+            .SelectMany(c => c.Blocks)
+            .Where(b => b.Kind == BlockKind.Image && !string.IsNullOrEmpty(b.ImageId))
+            .Select(b => b.ImageId!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var result = new ExtractedBookContent
+        {
+            Chapters = finalChapters,
+            AllowBoldSpans = allowBold,
+            AllowItalicSpans = allowItalic
+        };
+        foreach (var asset in embeddedAssets.Values.Where(a => usedImageIds.Contains(a.Id)))
+        {
+            result.Images.Add(asset);
+        }
+
+        return result;
+    }
+
+    private static (List<ExtractedLine> BodyLines, Dictionary<int, List<string>> FootnotesByPage) SeparateFootnotes(
+        List<ExtractedLine> lines,
+        double bodyFontSize)
+    {
+        var body = new List<ExtractedLine>(lines.Count);
+        var footnotes = new Dictionary<int, List<string>>();
+
+        foreach (var pageGroup in lines.GroupBy(l => l.PageNumber))
+        {
+            var pLines = pageGroup.ToList();
+            int splitIdx = pLines.Count;
+
+            for (int i = pLines.Count - 1; i >= 0; i--)
+            {
+                var l = pLines[i];
+                bool inLowerHalf = l.PageHeight <= 0 || l.Top <= l.PageHeight * 0.45;
+                bool isSmallFont = l.FontSize >= 5.0 && l.FontSize <= bodyFontSize * 0.84;
+
+                if (inLowerHalf && isSmallFont)
+                {
+                    splitIdx = i;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            int smallTailCount = pLines.Count - splitIdx;
+            bool hasFootnoteMarker = smallTailCount > 0 && FootnoteStartRegex.IsMatch(pLines[splitIdx].Text.Trim());
+
+            if (hasFootnoteMarker && smallTailCount <= 12)
+            {
+                for (int i = 0; i < splitIdx; i++)
+                    body.Add(pLines[i]);
+
+                var pageNotes = new List<string>();
+                var currentNote = new StringBuilder();
+                for (int i = splitIdx; i < pLines.Count; i++)
+                {
+                    string txt = pLines[i].Text.Trim();
+                    if (FootnoteStartRegex.IsMatch(txt) && currentNote.Length > 0)
+                    {
+                        pageNotes.Add(CollapseSpaces(currentNote.ToString()));
+                        currentNote.Clear();
+                    }
+                    AppendLineWithDehyphenation(currentNote, txt);
+                }
+                if (currentNote.Length > 0)
+                    pageNotes.Add(CollapseSpaces(currentNote.ToString()));
+
+                footnotes[pageGroup.Key] = pageNotes;
+            }
+            else
+            {
+                body.AddRange(pLines);
+            }
+        }
+
+        return (body, footnotes);
+    }
+
+    private static (bool AllowBold, bool AllowItalic) ComputeEffectiveInlineStyles(List<ExtractedLine> lines)
+    {
+        long totalChars = 0;
+        long boldChars = 0;
+        long italicChars = 0;
+
+        foreach (var l in lines)
+        {
+            foreach (var r in l.Runs)
+            {
+                int len = r.Text.Length;
+                totalChars += len;
+                if (r.Style.HasFlag(InlineStyle.Bold)) boldChars += len;
+                if (r.Style.HasFlag(InlineStyle.Italic)) italicChars += len;
+            }
+        }
+
+        if (totalChars == 0) return (false, false);
+
+        // Si más del 65% del libro usa Bold o Italic por defecto en su tipografía base,
+        // no envolver todo el texto normal en <strong> o <em>.
+        bool allowBold = ((double)boldChars / totalChars) < 0.65;
+        bool allowItalic = ((double)italicChars / totalChars) < 0.65;
+        return (allowBold, allowItalic);
+    }
+
+    private static void UpgradeOrderedListsInChapters(List<ChapterDraft> chapters)
+    {
+        foreach (var ch in chapters)
+        {
+            if (TocSectionTitleRegex.IsMatch(ch.Title)) continue;
+
+            for (int i = 0; i < ch.Blocks.Count; i++)
+            {
+                if (ch.Blocks[i].Kind != BlockKind.Paragraph) continue;
+                var mFirst = OrderedListStartRegex.Match(ch.Blocks[i].Text);
+                if (!mFirst.Success || !int.TryParse(mFirst.Groups["num"].Value, out int firstNum) || firstNum != 1)
+                    continue;
+
+                int end = i;
+                int expected = 1;
+                var parsedItems = new List<(int Index, int Num, string Body, IReadOnlyList<StyledRun>? Runs)>();
+
+                for (int j = i; j < ch.Blocks.Count; j++)
+                {
+                    if (ch.Blocks[j].Kind != BlockKind.Paragraph) break;
+                    var m = OrderedListStartRegex.Match(ch.Blocks[j].Text);
+                    if (!m.Success || !int.TryParse(m.Groups["num"].Value, out int n) || n != expected)
+                        break;
+
+                    string body = m.Groups["body"].Value.Trim();
+                    int prefixLen = ch.Blocks[j].Text.Length - body.Length;
+                    var trimmedRuns = TrimLeadingCharsFromRuns(ch.Blocks[j].Runs, prefixLen);
+                    parsedItems.Add((j, n, body, trimmedRuns));
+                    end = j;
+                    expected++;
+                }
+
+                if (parsedItems.Count >= 2)
+                {
+                    foreach (var item in parsedItems)
+                    {
+                        ch.Blocks[item.Index] = new ContentBlock(
+                            BlockKind.OrderedListItem,
+                            item.Body,
+                            item.Runs,
+                            ListNumber: item.Num);
+                    }
+                    i = end;
+                }
+            }
+        }
+    }
+
+    private static void LinkTocEntriesToChapters(List<ChapterDraft> chapters)
+    {
+        for (int tocIdx = 0; tocIdx < chapters.Count; tocIdx++)
+        {
+            var tocCh = chapters[tocIdx];
+            if (!TocSectionTitleRegex.IsMatch(tocCh.Title)) continue;
+
+            for (int bIdx = 0; bIdx < tocCh.Blocks.Count; bIdx++)
+            {
+                var block = tocCh.Blocks[bIdx];
+                if (block.Kind != BlockKind.Paragraph) continue;
+
+                string cleanEntry = CollapseSpaces(TocTrailingPageRegex.Replace(block.Text, ""));
+                if (cleanEntry.Length < 3) continue;
+
+                string entrySig = NormalizeHeaderSignature(cleanEntry);
+                if (entrySig.Length < 3) continue;
+
+                int bestTarget = -1;
+                int bestScore = 0;
+
+                for (int targetIdx = 0; targetIdx < chapters.Count; targetIdx++)
+                {
+                    if (targetIdx == tocIdx) continue;
+                    string chSig = NormalizeHeaderSignature(chapters[targetIdx].Title);
+                    if (chSig.Length < 3) continue;
+
+                    if (string.Equals(entrySig, chSig, StringComparison.OrdinalIgnoreCase))
+                    {
+                        bestTarget = targetIdx;
+                        bestScore = 100;
+                        break;
+                    }
+
+                    if (chSig.Contains(entrySig, StringComparison.OrdinalIgnoreCase) ||
+                        entrySig.Contains(chSig, StringComparison.OrdinalIgnoreCase))
+                    {
+                        int score = Math.Min(entrySig.Length, chSig.Length);
+                        if (score > bestScore && score >= 5)
+                        {
+                            bestScore = score;
+                            bestTarget = targetIdx;
+                        }
+                    }
+                }
+
+                if (bestTarget >= 0)
+                {
+                    string href = $"chapter_{(bestTarget + 1):D3}.xhtml";
+                    tocCh.Blocks[bIdx] = new ContentBlock(BlockKind.TocLink, cleanEntry, TargetHref: href);
+                }
+            }
+        }
     }
 
     private static List<ExtractedLine> CoalesceMultiLineHeadings(List<ExtractedLine> lines, double bodyFontSize)
@@ -640,6 +1063,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             }
 
             var sb = new StringBuilder(first.Text.Trim());
+            var runs = new List<StyledRun>(first.Runs);
             double left = first.Left;
             double right = first.Right;
             double bottom = first.Bottom;
@@ -654,6 +1078,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                     break;
 
                 AppendLineWithDehyphenation(sb, next.Text);
+                AppendStyledLineWithDehyphenation(runs, next.Runs);
                 left = Math.Min(left, next.Left);
                 right = Math.Max(right, next.Right);
                 bottom = Math.Min(bottom, next.Bottom);
@@ -671,13 +1096,15 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 result.Add(new ExtractedLine(
                     first.PageNumber,
                     CollapseSpaces(sb.ToString()),
+                    NormalizeRuns(runs),
                     left,
                     right,
                     bottom,
                     top,
                     first.FontSize,
                     first.PageWidth,
-                    first.PageHeight));
+                    first.PageHeight,
+                    first.ColumnIndex));
             }
 
             i += mergedCount;
@@ -712,7 +1139,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         int currentLength,
         double bodyFontSize)
     {
-        if (next.PageNumber != first.PageNumber) return false;
+        if (next.PageNumber != first.PageNumber || next.ColumnIndex != first.ColumnIndex) return false;
 
         string nextText = next.Text.Trim();
         if (nextText.Length < 2 || nextText.Length > 90) return false;
@@ -720,24 +1147,20 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (TocEntryLineRegex.IsMatch(nextText)) return false;
         if (SpacedSingleLettersRegex.IsMatch(nextText)) return false;
 
-        // Misma jerarquía tipográfica
         double fontTolerance = Math.Max(1.8, first.FontSize * 0.14);
         if (Math.Abs(next.FontSize - first.FontSize) > fontTolerance)
             return false;
 
-        // Proximidad vertical razonable dentro del mismo bloque de título
         double vGap = prev.Bottom - next.Top;
         if (vGap > first.FontSize * 2.2 || vGap < -first.FontSize * 0.6)
             return false;
 
-        // No absorber un nuevo capítulo/subsección independiente ni diálogo/viñeta
         if (StartsDistinctHeadingOrList(nextText))
             return false;
 
         bool firstAllCaps = CountLetters(first.Text) >= 3 && IsMostlyUppercase(first.Text, 0.82);
         bool nextAllCaps = CountLetters(nextText) >= 2 && IsMostlyUppercase(nextText, 0.82);
 
-        // Si el encabezado tiene tamaño de cuerpo (solo distinguible por mayúsculas/numeración), exigir mayúsculas en ambos
         if (first.FontSize < bodyFontSize * 1.15)
         {
             if (!firstAllCaps || !nextAllCaps)
@@ -745,12 +1168,10 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         }
         else
         {
-            // Incluso en fuente grande, si la primera línea era todo mayúsculas y la siguiente pasa a párrafo normal en minúsculas, no mezclar
             if (firstAllCaps && !nextAllCaps && nextText.Length > 45)
                 return false;
         }
 
-        // Si la línea previa ya cerró con punto o signo de cierre y la siguiente empieza como oración normal larga, no unir
         string prevTrim = prev.Text.TrimEnd();
         if (prevTrim.Length > 0 && (prevTrim[^1] is '.' or '?' or '!') && !nextAllCaps && next.FontSize < bodyFontSize * 1.22)
             return false;
@@ -809,37 +1230,30 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (last is ',' or ';')
             return HeadingKind.None;
 
-        // 1. Subsecciones multinivel (ej. "3.2.2. EL UHANE O YO MEDIO.") -> Subheading (h2)
         if (MultiLevelSubheadingRegex.IsMatch(text) && text.Length <= 135)
         {
             if (IsMostlyUppercase(text, 0.72) || line.FontSize >= bodyFontSize * 1.08 || text.Length <= 90)
                 return HeadingKind.Subheading;
         }
 
-        // 2. Palabras clave explícitas de capítulo (Capítulo, Prólogo, Sumario, Bibliografía, Conclusión...)
         if (ChapterHeadingRegex.IsMatch(text))
             return HeadingKind.Chapter;
 
-        // 3. Numeral romano aislado en tamaño destacado
         if (StandaloneRomanHeadingRegex.IsMatch(text) && line.FontSize >= bodyFontSize * 1.18)
             return HeadingKind.Chapter;
 
-        // 4. Capítulo numerado de primer nivel (ej. "1. ¿QUÉ ES “HUNA”?", "4. ¿CÓMO PONER EN PRÁCTICA EL HUNA?")
         if (TopLevelNumberedHeadingRegex.IsMatch(text) && text.Length <= 145)
         {
             if (line.FontSize >= bodyFontSize * 1.14 || IsMostlyUppercase(text, 0.75))
                 return HeadingKind.Chapter;
         }
 
-        // 5. Fuente claramente mayor al cuerpo -> Capítulo principal
         if (line.FontSize >= bodyFontSize * 1.25 && text.Length <= 150)
             return HeadingKind.Chapter;
 
-        // 6. Fuente moderadamente mayor al cuerpo -> Subtítulo interno (h2)
         if (line.FontSize >= bodyFontSize * 1.13 && text.Length <= 120)
             return HeadingKind.Subheading;
 
-        // 7. Subtítulo en mayúsculas sostenidas separado visualmente del párrafo
         if (text.Length >= 5 && text.Length <= 85 && CountLetters(text) >= 4 && IsMostlyUppercase(text, 0.88))
         {
             bool separatedAbove = prevLine == null ||
@@ -862,13 +1276,12 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
     {
         if (rawChapters.Count == 0) return rawChapters;
 
-        // 1. Limpiar stubs vacíos o portadillas residuales diminutas (p. ej. "F E E U")
         var cleaned = new List<ChapterDraft>(rawChapters.Count);
         for (int i = 0; i < rawChapters.Count; i++)
         {
             var ch = rawChapters[i];
 
-            if (ch.Blocks.Count == 0)
+            if (ch.Blocks.Count == 0 && ch.Footnotes.Count == 0)
             {
                 if (i + 1 < rawChapters.Count && !string.Equals(ch.Title, "Inicio", StringComparison.OrdinalIgnoreCase))
                 {
@@ -877,10 +1290,9 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 continue;
             }
 
-            // Si el primer "capítulo" es solo ruido de portadilla (< 30 caracteres de párrafo, ej. siglas editoriales),
-            // omitir ese fragmento huérfano cuando ya existen capítulos reales detrás.
             int paraChars = ch.Blocks.Where(b => b.Kind == BlockKind.Paragraph).Sum(b => b.Text.Length);
-            if (i == 0 && rawChapters.Count > 1 && ch.ParagraphCount <= 1 && paraChars < 30 &&
+            bool hasImages = ch.Blocks.Any(b => b.Kind == BlockKind.Image);
+            if (i == 0 && rawChapters.Count > 1 && !hasImages && ch.ParagraphCount <= 1 && paraChars < 30 &&
                 !TocSectionTitleRegex.IsMatch(ch.Title))
             {
                 continue;
@@ -892,7 +1304,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (cleaned.Count == 0)
             cleaned.AddRange(rawChapters.Where(c => c.Blocks.Count > 0));
 
-        // 2. Subdividir solo capítulos verdaderamente masivos (>140 bloques) en fronteras de primer nivel (ej. 3.2., 3.3.) o partes equilibradas
         const int maxBlocksBeforeSubheadingSplit = 145;
         const int targetBlocksPerSubheadingSlice = 55;
         const int minRemainingBlocksForSplit = 20;
@@ -932,10 +1343,16 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                         currentSlice.Blocks.Add(block);
                     }
                 }
+
+                if (ch.Footnotes.Count > 0)
+                    currentSlice.Footnotes.AddRange(ch.Footnotes);
             }
             else if (ch.ParagraphCount > 140)
             {
-                balanced.AddRange(SplitLongPlainChapter(ch, string.Equals(ch.Title, "Inicio", StringComparison.OrdinalIgnoreCase) ? bookTitle : ch.Title, 65));
+                var split = SplitLongPlainChapter(ch, string.Equals(ch.Title, "Inicio", StringComparison.OrdinalIgnoreCase) ? bookTitle : ch.Title, 65);
+                if (ch.Footnotes.Count > 0 && split.Count > 0)
+                    split[^1].Footnotes.AddRange(ch.Footnotes);
+                balanced.AddRange(split);
             }
             else
             {
@@ -991,9 +1408,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         bool prevEndsSentence = prevTrim.Length > 0 && IsSentenceTerminator(prevTrim[^1]);
         bool currStartsLower = currTrim.Length > 0 && char.IsLower(currTrim[0]);
 
-        // Continuación entre páginas: si la última línea de la página anterior NO cerró oración,
-        // unir fluidamente la oración a través del salto de página.
-        if (curr.PageNumber != prev.PageNumber)
+        if (curr.PageNumber != prev.PageNumber || curr.ColumnIndex != prev.ColumnIndex)
         {
             if (!prevEndsSentence)
                 return false;
@@ -1004,8 +1419,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             return crossPageIndent || crossPageShortPrev;
         }
 
-        // En la misma página: si la línea anterior no terminó oración y la siguiente sigue en minúscula
-        // dentro de un interlineado razonable, mantener la misma oración unida.
         double gap = prev.Bottom - curr.Top;
         if (!prevEndsSentence && currStartsLower && gap <= bodyFontSize * 1.45)
         {
@@ -1038,7 +1451,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             char last = sb[^1];
             char beforeLast = sb[^2];
 
-            // Guion de división silábica al final de línea (no raya de diálogo '—')
             if ((last == '-' || last == '\u00AD') &&
                 char.IsLetter(beforeLast) &&
                 trimmedNext.Length > 0 &&
@@ -1056,6 +1468,103 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         sb.Append(trimmedNext);
     }
 
+    private static void AppendStyledLineWithDehyphenation(List<StyledRun> target, IReadOnlyList<StyledRun> nextRuns)
+    {
+        if (nextRuns.Count == 0) return;
+        string nextFull = string.Concat(nextRuns.Select(r => r.Text)).TrimStart();
+        if (string.IsNullOrWhiteSpace(nextFull)) return;
+
+        bool dehyphenated = false;
+        if (target.Count > 0)
+        {
+            string lastText = target[^1].Text;
+            if (lastText.Length >= 2)
+            {
+                char last = lastText[^1];
+                char beforeLast = lastText[^2];
+                if ((last == '-' || last == '\u00AD') &&
+                    char.IsLetter(beforeLast) &&
+                    char.IsLower(nextFull[0]))
+                {
+                    target[^1] = target[^1] with { Text = lastText[..^1] };
+                    dehyphenated = true;
+                }
+            }
+        }
+
+        if (!dehyphenated && target.Count > 0 && !target[^1].Text.EndsWith(' '))
+        {
+            target[^1] = target[^1] with { Text = target[^1].Text + " " };
+        }
+
+        foreach (var r in nextRuns)
+        {
+            if (string.IsNullOrEmpty(r.Text)) continue;
+            if (target.Count > 0 && target[^1].Style == r.Style)
+            {
+                target[^1] = target[^1] with { Text = target[^1].Text + r.Text };
+            }
+            else
+            {
+                target.Add(r);
+            }
+        }
+    }
+
+    private static List<StyledRun> NormalizeRuns(List<StyledRun> runs)
+    {
+        var result = new List<StyledRun>(runs.Count);
+        foreach (var r in runs)
+        {
+            string clean = StripInvalidXmlChars(r.Text);
+            if (string.IsNullOrEmpty(clean)) continue;
+            clean = Regex.Replace(clean, @"\s+", " ");
+
+            if (result.Count > 0 && result[^1].Style == r.Style)
+            {
+                string merged = result[^1].Text + clean;
+                if (result[^1].Text.EndsWith(' ') && clean.StartsWith(' '))
+                    merged = result[^1].Text + clean.TrimStart();
+                result[^1] = result[^1] with { Text = merged };
+            }
+            else
+            {
+                result.Add(new StyledRun(clean, r.Style));
+            }
+        }
+
+        if (result.Count > 0)
+            result[0] = result[0] with { Text = result[0].Text.TrimStart() };
+        if (result.Count > 0)
+            result[^1] = result[^1] with { Text = result[^1].Text.TrimEnd() };
+
+        return result.Where(r => r.Text.Length > 0).ToList();
+    }
+
+    private static List<StyledRun>? TrimLeadingCharsFromRuns(IReadOnlyList<StyledRun>? runs, int count)
+    {
+        if (runs == null || runs.Count == 0 || count <= 0) return runs?.ToList();
+
+        int remaining = count;
+        var result = new List<StyledRun>(runs.Count);
+        foreach (var r in runs)
+        {
+            if (remaining <= 0)
+            {
+                result.Add(r);
+                continue;
+            }
+            if (r.Text.Length <= remaining)
+            {
+                remaining -= r.Text.Length;
+                continue;
+            }
+            result.Add(r with { Text = r.Text[remaining..] });
+            remaining = 0;
+        }
+        return result;
+    }
+
     private static List<ExtractedLine> ExtractPageLines(Page page, int pageNumber)
     {
         var rawLetters = page.Letters;
@@ -1068,6 +1577,58 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             .Where(w => !string.IsNullOrWhiteSpace(w.Text))
             .ToList();
 
+        if (words.Count == 0) return new List<ExtractedLine>();
+
+        bool isTwoColumn = LooksLikeMultiColumnPage(words, page.Width);
+        if (!isTwoColumn)
+        {
+            return BuildLinesFromWords(words, pageNumber, page.Width, page.Height, columnIndex: 0);
+        }
+
+        // En páginas de 2 columnas: separar cabeceras/pies o líneas centradas que cruzan ambas columnas
+        double midLeft = page.Width * 0.45;
+        double midRight = page.Width * 0.55;
+        var spanWords = new List<Word>();
+        var leftWords = new List<Word>();
+        var rightWords = new List<Word>();
+
+        foreach (var w in words)
+        {
+            bool inEdgeBand = page.Height > 0 && (w.BoundingBox.Bottom >= page.Height * 0.86 || w.BoundingBox.Top <= page.Height * 0.14);
+            bool crossesCenter = w.BoundingBox.Left < midLeft && w.BoundingBox.Right > midRight;
+            if (inEdgeBand || crossesCenter)
+            {
+                spanWords.Add(w);
+            }
+            else if (w.BoundingBox.Right <= page.Width * 0.52)
+            {
+                leftWords.Add(w);
+            }
+            else
+            {
+                rightWords.Add(w);
+            }
+        }
+
+        var spanLines = BuildLinesFromWords(spanWords, pageNumber, page.Width, page.Height, columnIndex: 0);
+        var topSpan = spanLines.Where(l => l.Bottom >= page.Height * 0.5).ToList();
+        var bottomSpan = spanLines.Where(l => l.Bottom < page.Height * 0.5).ToList();
+
+        var combined = new List<ExtractedLine>(topSpan.Count + leftWords.Count + rightWords.Count + bottomSpan.Count);
+        combined.AddRange(topSpan);
+        combined.AddRange(BuildLinesFromWords(leftWords, pageNumber, page.Width, page.Height, columnIndex: 1));
+        combined.AddRange(BuildLinesFromWords(rightWords, pageNumber, page.Width, page.Height, columnIndex: 2));
+        combined.AddRange(bottomSpan);
+        return combined;
+    }
+
+    private static List<ExtractedLine> BuildLinesFromWords(
+        List<Word> words,
+        int pageNumber,
+        double pageWidth,
+        double pageHeight,
+        int columnIndex)
+    {
         if (words.Count == 0) return new List<ExtractedLine>();
 
         double medianWordHeight = ComputeMedian(words.Select(w => Math.Max(1.0, w.BoundingBox.Height)));
@@ -1106,10 +1667,13 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             var orderedWords = bucket.OrderBy(w => w.BoundingBox.Left).ToList();
             double fontSize = ComputeMedian(orderedWords.Select(EstimateWordFontSize));
             var sb = new StringBuilder();
+            var runs = new List<StyledRun>();
 
             for (int i = 0; i < orderedWords.Count; i++)
             {
                 string wordText = SanitizeDuplicateInitialCaps(orderedWords[i].Text);
+                InlineStyle wordStyle = DetectWordStyle(orderedWords[i]);
+
                 if (i > 0)
                 {
                     double hGap = orderedWords[i].BoundingBox.Left - orderedWords[i - 1].BoundingBox.Right;
@@ -1117,9 +1681,24 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                                         EndsWithLetter(orderedWords[i - 1].Text) &&
                                         StartsWithLowerLetter(wordText);
                     if (!kerningSplit)
+                    {
                         sb.Append(' ');
+                        if (runs.Count > 0)
+                        {
+                            runs[^1] = runs[^1] with { Text = runs[^1].Text + " " };
+                        }
+                    }
                 }
+
                 sb.Append(wordText);
+                if (runs.Count > 0 && runs[^1].Style == wordStyle)
+                {
+                    runs[^1] = runs[^1] with { Text = runs[^1].Text + wordText };
+                }
+                else
+                {
+                    runs.Add(new StyledRun(wordText, wordStyle));
+                }
             }
 
             string text = CollapseSpaces(sb.ToString());
@@ -1133,16 +1712,175 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             result.Add(new ExtractedLine(
                 pageNumber,
                 text,
+                NormalizeRuns(runs),
                 left,
                 right,
                 bottom,
                 top,
                 fontSize,
-                page.Width,
-                page.Height));
+                pageWidth,
+                pageHeight,
+                columnIndex));
         }
 
         return result;
+    }
+
+    private static InlineStyle DetectWordStyle(Word word)
+    {
+        if (word.Letters == null || word.Letters.Count == 0)
+            return InlineStyle.None;
+
+        string? fontName = word.Letters[0].FontName;
+        if (string.IsNullOrWhiteSpace(fontName))
+            fontName = word.Letters[0].FontDetails?.Name;
+
+        if (string.IsNullOrWhiteSpace(fontName))
+            return InlineStyle.None;
+
+        InlineStyle style = InlineStyle.None;
+        if (fontName.Contains("Italic", StringComparison.OrdinalIgnoreCase) ||
+            fontName.Contains("Oblique", StringComparison.OrdinalIgnoreCase) ||
+            fontName.Contains("Slanted", StringComparison.OrdinalIgnoreCase) ||
+            fontName.EndsWith("-It", StringComparison.OrdinalIgnoreCase))
+        {
+            style |= InlineStyle.Italic;
+        }
+
+        if (fontName.Contains("Bold", StringComparison.OrdinalIgnoreCase) ||
+            fontName.Contains("Black", StringComparison.OrdinalIgnoreCase) ||
+            fontName.Contains("Heavy", StringComparison.OrdinalIgnoreCase) ||
+            fontName.Contains("Semibold", StringComparison.OrdinalIgnoreCase) ||
+            fontName.Contains("Demi", StringComparison.OrdinalIgnoreCase) ||
+            fontName.EndsWith("-Bd", StringComparison.OrdinalIgnoreCase))
+        {
+            style |= InlineStyle.Bold;
+        }
+
+        return style;
+    }
+
+    private static List<ExtractedImage> ExtractPageImages(Page page, int pageNumber)
+    {
+        var list = new List<ExtractedImage>();
+        IEnumerable<IPdfImage> images;
+        try
+        {
+            images = page.GetImages();
+        }
+        catch
+        {
+            return list;
+        }
+
+        foreach (var img in images)
+        {
+            try
+            {
+                if (img.IsImageMask) continue;
+                if (img.WidthInSamples < 60 || img.HeightInSamples < 60) continue;
+                if (img.BoundingBox.Width < 36 || img.BoundingBox.Height < 36) continue;
+
+                // Ignorar fondos que cubren casi toda la página
+                if (page.Width > 0 && page.Height > 0 &&
+                    img.BoundingBox.Width >= page.Width * 0.88 &&
+                    img.BoundingBox.Height >= page.Height * 0.88)
+                {
+                    continue;
+                }
+
+                byte[]? bytes = null;
+                string ext = ".png";
+                string mime = "image/png";
+
+                if (img.TryGetPng(out var pngBytes) && pngBytes != null && pngBytes.Length >= 32 &&
+                    pngBytes[0] == 0x89 && pngBytes[1] == 0x50)
+                {
+                    bytes = pngBytes;
+                }
+                else
+                {
+                    var raw = img.RawBytes;
+                    if (raw.Length >= 32 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF)
+                    {
+                        bytes = raw.ToArray();
+                        ext = ".jpg";
+                        mime = "image/jpeg";
+                    }
+                }
+
+                if (bytes == null || bytes.Length < 32 || bytes.Length > 10 * 1024 * 1024)
+                    continue;
+
+                string hash = Convert.ToHexString(SHA256.HashData(bytes))[..16];
+                list.Add(new ExtractedImage(pageNumber, img.BoundingBox.Top, img.BoundingBox.Bottom, bytes, ext, mime, hash));
+            }
+            catch
+            {
+                // Nunca abortar la conversión por una imagen CMYK/JBIG2 corrupta
+            }
+        }
+
+        return list.OrderByDescending(i => i.Top).ToList();
+    }
+
+    private static Dictionary<int, List<ExtractedImage>> FilterAndIndexEmbeddedImages(
+        List<List<ExtractedImage>> allPagesImages,
+        out Dictionary<string, EmbeddedImageAsset> assets)
+    {
+        var pageOccurrences = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
+        foreach (var pageImgs in allPagesImages)
+        {
+            foreach (var img in pageImgs)
+            {
+                if (!pageOccurrences.TryGetValue(img.ContentHash, out var set))
+                {
+                    set = new HashSet<int>();
+                    pageOccurrences[img.ContentHash] = set;
+                }
+                set.Add(img.PageNumber);
+            }
+        }
+
+        // Si una misma imagen se repite en 3 o más páginas, es un logo/adorno/marca de agua repetida
+        var repeatedHashes = pageOccurrences
+            .Where(kv => kv.Value.Count >= 3)
+            .Select(kv => kv.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        assets = new Dictionary<string, EmbeddedImageAsset>(StringComparer.Ordinal);
+        var byPage = new Dictionary<int, List<ExtractedImage>>();
+        int counter = 0;
+
+        foreach (var pageImgs in allPagesImages)
+        {
+            foreach (var img in pageImgs)
+            {
+                if (repeatedHashes.Contains(img.ContentHash)) continue;
+
+                if (!assets.ContainsKey(img.ContentHash))
+                {
+                    counter++;
+                    string id = $"fig_{counter:D3}";
+                    assets[img.ContentHash] = new EmbeddedImageAsset
+                    {
+                        Id = id,
+                        Href = $"images/{id}{img.Extension}",
+                        MimeType = img.MimeType,
+                        Bytes = img.Bytes
+                    };
+                }
+
+                if (!byPage.TryGetValue(img.PageNumber, out var list))
+                {
+                    list = new List<ExtractedImage>();
+                    byPage[img.PageNumber] = list;
+                }
+                list.Add(img);
+            }
+        }
+
+        return byPage;
     }
 
     private static IReadOnlyList<Letter> DeduplicateOverlappingLetters(IReadOnlyList<Letter> letters)
@@ -1171,7 +1909,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
                 if (overlap >= minW * 0.48 && HaveSameBaseLetter(prev.Value, curr.Value))
                 {
-                    // Reemplazar por el último glifo dibujado (en traducciones/correcciones PDF suele ser el definitivo)
                     result[j] = curr;
                     isDuplicate = true;
                     break;
@@ -1190,7 +1927,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (string.IsNullOrEmpty(word) || word.Length < 4)
             return word;
 
-        // Corrige capitulares duplicadas tipo "ÉElla" o "EElla" cuando comparten la misma letra base seguida de minúsculas
         char c0 = word[0];
         char c1 = word[1];
         char c2 = word[2];
@@ -1341,15 +2077,12 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (trimmed.Length == 0 || trimmed.Length > 28) return false;
         if (!PureFolioRegex.IsMatch(trimmed)) return false;
 
-        // Formatos explícitos ("Pág. 12", "- 12 -", "12 / 140") son siempre folios
         if (ExplicitPagePrefixFolioRegex.IsMatch(trimmed) || DecoratedDigitsFolioRegex.IsMatch(trimmed))
             return true;
 
-        // En el borde inferior de la página cualquier folio numérico o romano aislado es numeración de página
         if (isBottom)
             return true;
 
-        // En el borde superior: distinguir folio de página (ej. "17" en pág. 17) de un título de capítulo "1" o "I" en fuente grande
         if (line.FontSize > bodyFontSize * 1.20)
             return false;
 
@@ -1365,6 +2098,27 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
     {
         string noDigits = DigitsStripRegex.Replace(text, "");
         return CollapseSpaces(noDigits).Trim(' ', '-', '–', '—', '·', '|', '.').ToLowerInvariant();
+    }
+
+    private static bool MatchesBookmarkHeaderLine(string lineText, string bookmarkTitle)
+    {
+        string lineSig = NormalizeHeaderSignature(lineText);
+        string bmSig = NormalizeHeaderSignature(bookmarkTitle);
+        if (lineSig.Length > 0 && string.Equals(lineSig, bmSig, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (PureFolioRegex.IsMatch(lineText.Trim()) &&
+            TryExtractLeadingTopNumber(bookmarkTitle, out int bmNum) &&
+            int.TryParse(lineText.Trim().Trim('.', '-', '–', '—', ' '), out int lineNum) &&
+            bmNum == lineNum)
+        {
+            return true;
+        }
+
+        if (lineSig.Length >= 4 && bmSig.Length > lineSig.Length && bmSig.EndsWith(lineSig, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return false;
     }
 
     private static int CountLetters(string text)
@@ -1482,25 +2236,25 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         string title,
         string? author,
         string language,
-        List<ChapterDraft> chapters,
+        ExtractedBookContent content,
         (byte[] Bytes, string Ext, string Mime)? coverData)
     {
+        var chapters = content.Chapters;
         string bookUuid = $"urn:uuid:{Guid.NewGuid():D}";
         string lang = string.IsNullOrWhiteSpace(language) ? "es" : language.Trim();
         string? cleanCreator = CleanAuthorValue(author);
         var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        var imageAssetsById = content.Images.ToDictionary(a => a.Id, StringComparer.Ordinal);
 
         using var fs = new FileStream(outputEpubPath, FileMode.Create, FileAccess.Write, FileShare.None);
         using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
 
-        // 1. Entrada mimetype obligatoria sin comprimir y en primer lugar
         var mimeEntry = zip.CreateEntry("mimetype", CompressionLevel.NoCompression);
         using (var w = new StreamWriter(mimeEntry.Open(), utf8NoBom))
         {
             w.Write("application/epub+zip");
         }
 
-        // 2. META-INF/container.xml
         var containerEntry = zip.CreateEntry("META-INF/container.xml", CompressionLevel.Optimal);
         using (var w = new StreamWriter(containerEntry.Open(), utf8NoBom))
         {
@@ -1514,7 +2268,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 """);
         }
 
-        // 3. Hoja de estilos limpia y adaptable a temas Claro/Oscuro/Sepia
         var cssEntry = zip.CreateEntry("OEBPS/styles.css", CompressionLevel.Optimal);
         using (var w = new StreamWriter(cssEntry.Open(), utf8NoBom))
         {
@@ -1523,10 +2276,16 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 h1 { font-size: 1.45em; margin: 0.8em 0 1em 0; text-align: left; line-height: 1.3; }
                 h2 { font-size: 1.16em; margin: 1.35em 0 0.55em 0; text-align: left; line-height: 1.35; font-weight: 600; }
                 p { margin: 0 0 0.85em 0; text-indent: 0; }
+                blockquote { margin: 1em 1.4em; padding-left: 0.9em; border-left: 3px solid currentColor; opacity: 0.92; font-style: italic; }
+                ul, ol { margin: 0.5em 0 1em 1.4em; padding-left: 0.8em; }
+                li { margin-bottom: 0.45em; }
+                figure.epub-figure { margin: 1.2em auto; text-align: center; }
+                figure.epub-figure img { max-width: 100%; height: auto; display: inline-block; border-radius: 4px; }
+                section.footnotes { margin-top: 2em; font-size: 0.88em; opacity: 0.88; }
+                section.footnotes hr { border: 0; border-top: 1px solid currentColor; opacity: 0.25; margin-bottom: 0.8em; }
                 """);
         }
 
-        // 4. Portada opcional
         string? coverHref = null;
         if (coverData.HasValue)
         {
@@ -1536,7 +2295,13 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             cs.Write(coverData.Value.Bytes, 0, coverData.Value.Bytes.Length);
         }
 
-        // 5. Capítulos XHTML
+        foreach (var asset in content.Images)
+        {
+            var imgEntry = zip.CreateEntry($"OEBPS/{asset.Href}", CompressionLevel.Optimal);
+            using var ims = imgEntry.Open();
+            ims.Write(asset.Bytes, 0, asset.Bytes.Length);
+        }
+
         for (int i = 0; i < chapters.Count; i++)
         {
             string fileName = $"chapter_{(i + 1):D3}.xhtml";
@@ -1555,22 +2320,80 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             w.WriteLine("</head>");
             w.WriteLine("<body>");
             w.WriteLine($"  <h1>{safeChTitle}</h1>");
-            foreach (var block in ch.Blocks)
+
+            int bIdx = 0;
+            while (bIdx < ch.Blocks.Count)
             {
-                if (block.Kind == BlockKind.Subheading)
+                var block = ch.Blocks[bIdx];
+                if (block.Kind == BlockKind.BulletListItem)
                 {
-                    w.WriteLine($"  <h2>{XmlEscape(block.Text)}</h2>");
+                    w.WriteLine("  <ul>");
+                    while (bIdx < ch.Blocks.Count && ch.Blocks[bIdx].Kind == BlockKind.BulletListItem)
+                    {
+                        var li = ch.Blocks[bIdx];
+                        w.WriteLine($"    <li>{RenderInlineHtml(li, content.AllowBoldSpans, content.AllowItalicSpans)}</li>");
+                        bIdx++;
+                    }
+                    w.WriteLine("  </ul>");
+                    continue;
                 }
-                else
+
+                if (block.Kind == BlockKind.OrderedListItem)
                 {
-                    w.WriteLine($"  <p>{XmlEscape(block.Text)}</p>");
+                    int startAttr = block.ListNumber > 1 ? block.ListNumber : 1;
+                    w.WriteLine(startAttr > 1 ? $"  <ol start=\"{startAttr}\">" : "  <ol>");
+                    while (bIdx < ch.Blocks.Count && ch.Blocks[bIdx].Kind == BlockKind.OrderedListItem)
+                    {
+                        var li = ch.Blocks[bIdx];
+                        w.WriteLine($"    <li>{RenderInlineHtml(li, content.AllowBoldSpans, content.AllowItalicSpans)}</li>");
+                        bIdx++;
+                    }
+                    w.WriteLine("  </ol>");
+                    continue;
                 }
+
+                switch (block.Kind)
+                {
+                    case BlockKind.Subheading:
+                        w.WriteLine($"  <h2>{XmlEscape(block.Text)}</h2>");
+                        break;
+                    case BlockKind.Quote:
+                        w.WriteLine($"  <blockquote><p>{RenderInlineHtml(block, content.AllowBoldSpans, content.AllowItalicSpans)}</p></blockquote>");
+                        break;
+                    case BlockKind.Image:
+                        if (!string.IsNullOrEmpty(block.ImageId) && imageAssetsById.TryGetValue(block.ImageId, out var asset))
+                        {
+                            w.WriteLine($"  <figure class=\"epub-figure\"><img src=\"{XmlEscape(asset.Href)}\" alt=\"{XmlEscape(block.Text)}\" /></figure>");
+                        }
+                        break;
+                    case BlockKind.TocLink:
+                        w.WriteLine($"  <p class=\"toc-entry\"><a href=\"{XmlEscape(block.TargetHref)}\">{XmlEscape(block.Text)}</a></p>");
+                        break;
+                    default:
+                        w.WriteLine($"  <p>{RenderInlineHtml(block, content.AllowBoldSpans, content.AllowItalicSpans)}</p>");
+                        break;
+                }
+                bIdx++;
             }
+
+            if (ch.Footnotes.Count > 0)
+            {
+                w.WriteLine("  <section class=\"footnotes\">");
+                w.WriteLine("    <hr />");
+                w.WriteLine("    <ol>");
+                foreach (string fn in ch.Footnotes)
+                {
+                    string cleanFn = FootnoteStartRegex.Replace(fn, "${body}").Trim();
+                    w.WriteLine($"      <li>{XmlEscape(string.IsNullOrWhiteSpace(cleanFn) ? fn : cleanFn)}</li>");
+                }
+                w.WriteLine("    </ol>");
+                w.WriteLine("  </section>");
+            }
+
             w.WriteLine("</body>");
             w.WriteLine("</html>");
         }
 
-        // 6. OEBPS/nav.xhtml (EPUB 3 Navigation Document)
         var navEntry = zip.CreateEntry("OEBPS/nav.xhtml", CompressionLevel.Optimal);
         using (var w = new StreamWriter(navEntry.Open(), utf8NoBom))
         {
@@ -1593,7 +2416,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             w.WriteLine("</html>");
         }
 
-        // 7. OEBPS/toc.ncx (compatibilidad universal EPUB 2/3)
         var ncxEntry = zip.CreateEntry("OEBPS/toc.ncx", CompressionLevel.Optimal);
         using (var w = new StreamWriter(ncxEntry.Open(), utf8NoBom))
         {
@@ -1614,7 +2436,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             w.WriteLine("</ncx>");
         }
 
-        // 8. OEBPS/content.opf (EPUB 3 Package Document)
         var opfEntry = zip.CreateEntry("OEBPS/content.opf", CompressionLevel.Optimal);
         using (var w = new StreamWriter(opfEntry.Open(), utf8NoBom))
         {
@@ -1643,6 +2464,10 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             {
                 w.WriteLine($"    <item id=\"cover-img\" href=\"{coverHref}\" media-type=\"{coverData.Value.Mime}\" properties=\"cover-image\"/>");
             }
+            foreach (var asset in content.Images)
+            {
+                w.WriteLine($"    <item id=\"{XmlEscape(asset.Id)}\" href=\"{XmlEscape(asset.Href)}\" media-type=\"{XmlEscape(asset.MimeType)}\"/>");
+            }
             for (int i = 0; i < chapters.Count; i++)
             {
                 string fileName = $"chapter_{(i + 1):D3}.xhtml";
@@ -1657,6 +2482,49 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             w.WriteLine("  </spine>");
             w.WriteLine("</package>");
         }
+    }
+
+    private static string RenderInlineHtml(ContentBlock block, bool allowBold, bool allowItalic)
+    {
+        if (block.Runs == null || block.Runs.Count == 0 || (!allowBold && !allowItalic))
+            return XmlEscape(block.Text);
+
+        var sb = new StringBuilder();
+        foreach (var run in block.Runs)
+        {
+            if (string.IsNullOrEmpty(run.Text)) continue;
+
+            InlineStyle eff = InlineStyle.None;
+            if (allowBold && run.Style.HasFlag(InlineStyle.Bold)) eff |= InlineStyle.Bold;
+            if (allowItalic && run.Style.HasFlag(InlineStyle.Italic)) eff |= InlineStyle.Italic;
+
+            if (eff == InlineStyle.None || string.IsNullOrWhiteSpace(run.Text))
+            {
+                sb.Append(XmlEscape(run.Text));
+                continue;
+            }
+
+            // Mantener los espacios de borde fuera de <strong> / <em> para HTML limpio
+            int lead = 0;
+            while (lead < run.Text.Length && char.IsWhiteSpace(run.Text[lead])) lead++;
+            int trail = run.Text.Length;
+            while (trail > lead && char.IsWhiteSpace(run.Text[trail - 1])) trail--;
+
+            if (lead > 0) sb.Append(XmlEscape(run.Text[..lead]));
+            string core = XmlEscape(run.Text[lead..trail]);
+
+            if (eff == InlineStyle.BoldItalic)
+                sb.Append("<strong><em>").Append(core).Append("</em></strong>");
+            else if (eff == InlineStyle.Bold)
+                sb.Append("<strong>").Append(core).Append("</strong>");
+            else
+                sb.Append("<em>").Append(core).Append("</em>");
+
+            if (trail < run.Text.Length) sb.Append(XmlEscape(run.Text[trail..]));
+        }
+
+        string rendered = sb.ToString();
+        return rendered.Length > 0 ? rendered : XmlEscape(block.Text);
     }
 
     private static List<int> BuildSamplePageIndices(int totalPages, int maxSamples)
@@ -1701,6 +2569,26 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         }
 
         return cleaned;
+    }
+
+    public static string CleanDisplayTitle(string rawTitle, string? knownAuthor)
+    {
+        string trimmed = CollapseSpaces(rawTitle);
+        if (string.IsNullOrWhiteSpace(trimmed)) return string.Empty;
+
+        var m = LeadingParenthesizedAuthorRegex.Match(trimmed);
+        if (m.Success)
+        {
+            string? parsedAuthor = CleanAuthorValue(m.Groups["author"].Value);
+            string rest = m.Groups["rest"].Value.Trim();
+            if (!string.IsNullOrWhiteSpace(rest) &&
+                (!string.IsNullOrWhiteSpace(knownAuthor) || !string.IsNullOrWhiteSpace(parsedAuthor)))
+            {
+                return rest;
+            }
+        }
+
+        return trimmed;
     }
 
     public static string? CleanAuthorValue(string? val)
@@ -1766,7 +2654,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             if (char.IsLowSurrogate(ch))
                 continue;
 
-            // XML 1.0 permite únicamente: #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD]
             if (ch == '\t' || ch == '\n' || ch == '\r' ||
                 (ch >= 0x20 && ch <= 0xD7FF) ||
                 (ch >= 0xE000 && ch <= 0xFFFD))
@@ -1775,29 +2662,6 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
             }
         }
         return sb.ToString();
-    }
-
-    private static bool MatchesBookmarkHeaderLine(string lineText, string bookmarkTitle)
-    {
-        string lineSig = NormalizeHeaderSignature(lineText);
-        string bmSig = NormalizeHeaderSignature(bookmarkTitle);
-        if (lineSig.Length > 0 && string.Equals(lineSig, bmSig, StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        // Caso típico: marcador "1. ¿Qué es huna?" y primera línea de página "1" (o "1.")
-        if (PureFolioRegex.IsMatch(lineText.Trim()) &&
-            TryExtractLeadingTopNumber(bookmarkTitle, out int bmNum) &&
-            int.TryParse(lineText.Trim().Trim('.', '-', '–', '—', ' '), out int lineNum) &&
-            bmNum == lineNum)
-        {
-            return true;
-        }
-
-        // Caso típico: marcador "1. ¿Qué es huna?" y segunda línea de página "¿Qué es huna?"
-        if (lineSig.Length >= 4 && bmSig.Length > lineSig.Length && bmSig.EndsWith(lineSig, StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return false;
     }
 
     private static string XmlEscape(string? value)

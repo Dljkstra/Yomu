@@ -362,7 +362,7 @@ public sealed class PdfToEpubConverterTests : IDisposable
             Language = "es"
         });
 
-        Assert.Equal("(Autor Real) - Manual Practico", result.Title);
+        Assert.Equal("Manual Practico", result.Title);
         Assert.Equal("Autor Real", result.Author);
         Assert.Equal(2, result.ChapterCount);
 
@@ -406,6 +406,114 @@ public sealed class PdfToEpubConverterTests : IDisposable
         using var engine = new EpubReaderEngine();
         Assert.True(await engine.LoadAsync(result.OutputEpubPath));
         Assert.Single(engine.Spine);
+    }
+
+    [Fact]
+    public async Task ConvertAsync_StylesQuotesListsFootnotesTocLinksAndTwoColumns_ProducesEditorialEpub()
+    {
+        var builder = new PdfDocumentBuilder();
+        var bodyFont = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var italicFont = builder.AddStandard14Font(Standard14Font.HelveticaOblique);
+        var boldFont = builder.AddStandard14Font(Standard14Font.HelveticaBold);
+
+        // Página 1: SUMARIO con puntos guía hacia los capítulos
+        var p1 = builder.AddPage(PageSize.A4);
+        p1.AddText("SUMARIO", 16, new PdfPoint(72, 750), boldFont);
+        p1.AddText("1. El Camino Interior .......................... 2", 11, new PdfPoint(72, 710), bodyFont);
+        p1.AddText("2. Articulo en Dos Columnas .................... 3", 11, new PdfPoint(72, 690), bodyFont);
+
+        // Página 2: Capítulo 1 con cursiva, negrita, cita sangrada, lista viñeteada, lista numerada y nota al pie
+        var p2 = builder.AddPage(PageSize.A4);
+        p2.AddText("1. EL CAMINO INTERIOR", 16, new PdfPoint(72, 760), boldFont);
+        p2.AddText("Este texto contiene una palabra en", 11, new PdfPoint(72, 725), bodyFont);
+        p2.AddText("cursiva", 11, new PdfPoint(252, 725), italicFont);
+        p2.AddText("y otra en", 11, new PdfPoint(293, 725), bodyFont);
+        p2.AddText("negrita.", 11, new PdfPoint(344, 725), boldFont);
+
+        // Párrafo ancho de referencia para definir márgenes normales del cuerpo
+        p2.AddText("Este es un parrafo narrativo completo que se extiende hasta el margen derecho normal de la pagina.", 11, new PdfPoint(72, 705), bodyFont);
+
+        // Cita sangrada por ambos lados (Left=130, más corta hacia la derecha)
+        p2.AddText("Quien domina su atencion interior encuentra serenidad.", 11, new PdfPoint(130, 670), italicFont);
+
+        // Lista con viñetas
+        p2.AddText("- Primer habito diario de calma.", 11, new PdfPoint(72, 635), bodyFont);
+        p2.AddText("- Segundo habito de respiracion.", 11, new PdfPoint(72, 618), bodyFont);
+
+        // Lista numerada
+        p2.AddText("1. Observar la mente sin juzgar.", 11, new PdfPoint(72, 575), bodyFont);
+        p2.AddText("2. Respirar profundamente tres veces.", 11, new PdfPoint(72, 558), bodyFont);
+
+        // Nota al pie en fuente pequeña al final de página
+        p2.AddText("1. Nota aclaratoria al pie sobre la practica tradicional.", 8, new PdfPoint(72, 120), bodyFont);
+
+        // Página 3: Capítulo 2 en 2 columnas reales (>= 18 palabras por columna)
+        var p3 = builder.AddPage(PageSize.A4);
+        p3.AddText("2. ARTICULO EN DOS COLUMNAS", 16, new PdfPoint(72, 760), boldFont);
+        double yLeft = 720;
+        for (int i = 0; i < 6; i++)
+        {
+            p3.AddText($"Columna izquierda linea {i + 1} con texto continuo.", 10.5, new PdfPoint(50, yLeft), bodyFont);
+            yLeft -= 16;
+        }
+        double yRight = 720;
+        for (int i = 0; i < 6; i++)
+        {
+            p3.AddText($"Columna derecha linea {i + 1} que sigue despues.", 10.5, new PdfPoint(335, yRight), bodyFont);
+            yRight -= 16;
+        }
+
+        // Página 4: Continuación de 2 columnas para superar el umbral >= 40% de diseño complejo
+        var p4 = builder.AddPage(PageSize.A4);
+        yLeft = 740;
+        for (int i = 0; i < 6; i++)
+        {
+            p4.AddText($"Segunda pagina izquierda {i + 1} con contenido.", 10.5, new PdfPoint(50, yLeft), bodyFont);
+            yLeft -= 16;
+        }
+        yRight = 740;
+        for (int i = 0; i < 6; i++)
+        {
+            p4.AddText($"Segunda pagina derecha {i + 1} con contenido.", 10.5, new PdfPoint(335, yRight), bodyFont);
+            yRight -= 16;
+        }
+
+        string pdfPath = Path.Combine(_tempDir, "editorial_completo.pdf");
+        File.WriteAllBytes(pdfPath, builder.Build());
+
+        var converter = new PdfToEpubConverterService();
+        var inspection = await converter.InspectAsync(pdfPath);
+        Assert.True(inspection.IsComplexLayout);
+
+        var result = await converter.ConvertAsync(new PdfConversionOptions
+        {
+            SourcePdfPath = pdfPath,
+            OutputDirectory = Path.Combine(_tempDir, "editorial_out"),
+            Language = "es"
+        });
+
+        Assert.Equal(3, result.ChapterCount);
+
+        using var engine = new EpubReaderEngine();
+        Assert.True(await engine.LoadAsync(result.OutputEpubPath));
+
+        string sumarioHtml = await engine.RenderChapterHtmlAsync(engine.Spine[0].Id, EpubTheme.Light, 16, "Segoe UI", 1.6, 40);
+        Assert.Contains("href=\"chapter_002.xhtml\"", sumarioHtml);
+        Assert.Contains("href=\"chapter_003.xhtml\"", sumarioHtml);
+
+        string ch1Html = await engine.RenderChapterHtmlAsync(engine.Spine[1].Id, EpubTheme.Light, 16, "Segoe UI", 1.6, 40);
+        Assert.Contains("<em>cursiva</em>", ch1Html);
+        Assert.Contains("<strong>negrita.</strong>", ch1Html);
+        Assert.Contains("<blockquote>", ch1Html);
+        Assert.Contains("<ul>", ch1Html);
+        Assert.Contains("<ol>", ch1Html);
+        Assert.Contains("<section class=\"footnotes\">", ch1Html);
+        Assert.Contains("Nota aclaratoria al pie", ch1Html);
+
+        string ch2Html = await engine.RenderChapterHtmlAsync(engine.Spine[2].Id, EpubTheme.Light, 16, "Segoe UI", 1.6, 40);
+        int idxLeft = ch2Html.IndexOf("Columna izquierda linea 6", StringComparison.Ordinal);
+        int idxRight = ch2Html.IndexOf("Columna derecha linea 1", StringComparison.Ordinal);
+        Assert.True(idxLeft >= 0 && idxRight > idxLeft, "La columna izquierda debe quedar completa antes de la columna derecha.");
     }
 
     private sealed class FakePdfRenderer : IPdfRendererService
