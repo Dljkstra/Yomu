@@ -200,6 +200,7 @@ public static class PdfToEpubWorkflow
 
         var progressReporter = new Progress<PdfConversionProgress>(p =>
         {
+            if (completedNormally) return;
             progressBar.Maximum = Math.Max(1, p.TotalPages);
             progressBar.Value = Math.Clamp(p.CurrentPage, 0, Math.Max(1, p.TotalPages));
             statusLabel.Text = p.Stage;

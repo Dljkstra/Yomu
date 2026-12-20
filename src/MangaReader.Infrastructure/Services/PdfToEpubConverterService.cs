@@ -85,7 +85,15 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         RegexOptions.Compiled);
 
     private static readonly Regex BulletListStartRegex = new(
-        @"^(?:[•◦▪▫●○►▸‣]|\*(?=\s)|[-–](?=\s))\s+(?<body.+)$".Replace("(?<body.+)", "(?<body >.+)").Replace(" ", ""),
+        @"^(?:[•◦▪▫●○►▸‣]|\*(?=\s)|[-–](?=\s))\s+(?<body>.+)$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex LeadingTopNumberRegex = new(
+        @"^(?<n>\d{1,2})(?!\.\d)[.)]\s+",
+        RegexOptions.Compiled);
+
+    private static readonly Regex MultiWhitespaceRegex = new(
+        @"\s+",
         RegexOptions.Compiled);
 
     private static readonly Regex OrderedListStartRegex = new(
@@ -209,75 +217,79 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         {
             using var fs = new FileStream(pdfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             using var doc = PdfDocument.Open(fs);
+            return InspectDocument(doc, pdfPath, cancellationToken);
+        }, cancellationToken);
+    }
 
-            int totalPages = doc.NumberOfPages;
-            if (totalPages <= 0)
-            {
-                return new PdfInspectionResult
-                {
-                    PageCount = 0,
-                    SampledPages = 0,
-                    HasSelectableText = false
-                };
-            }
-
-            var sampleIndices = BuildSamplePageIndices(totalPages, maxSamples: 12);
-            int totalChars = 0;
-            int multiColumnPages = 0;
-            int textPagesCount = 0;
-
-            foreach (int pNum in sampleIndices)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var page = doc.GetPage(pNum);
-                var words = page.GetWords().ToList();
-                int chars = words.Sum(w => w.Text.Length);
-                totalChars += chars;
-
-                if (chars >= 80)
-                {
-                    textPagesCount++;
-                    if (LooksLikeMultiColumnPage(words, page.Width))
-                        multiColumnPages++;
-                }
-            }
-
-            bool hasBookmarks = false;
-            try
-            {
-                if (doc.TryGetBookmarks(out var bm) && bm?.Roots != null && bm.Roots.Count > 0)
-                    hasBookmarks = true;
-            }
-            catch { }
-
-            double avgChars = sampleIndices.Count > 0 ? (double)totalChars / sampleIndices.Count : 0;
-            bool hasSelectableText = avgChars >= 25 || textPagesCount >= Math.Max(1, sampleIndices.Count / 3);
-            bool isComplex = textPagesCount >= 2 && ((double)multiColumnPages / textPagesCount) >= 0.4;
-
-            string? author = CleanAuthorValue(doc.Information?.Author);
-            if (string.IsNullOrWhiteSpace(author))
-            {
-                author = TryInferAuthorFromFileName(pdfPath);
-            }
-
-            string? title = CleanTitleValue(doc.Information?.Title);
-            if (!string.IsNullOrWhiteSpace(title))
-            {
-                title = CleanDisplayTitle(title, author);
-            }
-
+    private static PdfInspectionResult InspectDocument(PdfDocument doc, string pdfPath, CancellationToken cancellationToken)
+    {
+        int totalPages = doc.NumberOfPages;
+        if (totalPages <= 0)
+        {
             return new PdfInspectionResult
             {
-                PageCount = totalPages,
-                SampledPages = sampleIndices.Count,
-                TotalExtractedChars = totalChars,
-                HasBookmarks = hasBookmarks,
-                HasSelectableText = hasSelectableText,
-                IsComplexLayout = isComplex,
-                DetectedTitle = title,
-                DetectedAuthor = author
+                PageCount = 0,
+                SampledPages = 0,
+                HasSelectableText = false
             };
-        }, cancellationToken);
+        }
+
+        var sampleIndices = BuildSamplePageIndices(totalPages, maxSamples: 12);
+        int totalChars = 0;
+        int multiColumnPages = 0;
+        int textPagesCount = 0;
+
+        foreach (int pNum in sampleIndices)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = doc.GetPage(pNum);
+            var words = page.GetWords().ToList();
+            int chars = words.Sum(w => w.Text.Length);
+            totalChars += chars;
+
+            if (chars >= 80)
+            {
+                textPagesCount++;
+                if (LooksLikeMultiColumnPage(words, page.Width))
+                    multiColumnPages++;
+            }
+        }
+
+        bool hasBookmarks = false;
+        try
+        {
+            if (doc.TryGetBookmarks(out var bm) && bm?.Roots != null && bm.Roots.Count > 0)
+                hasBookmarks = true;
+        }
+        catch { }
+
+        double avgChars = sampleIndices.Count > 0 ? (double)totalChars / sampleIndices.Count : 0;
+        bool hasSelectableText = avgChars >= 25 || textPagesCount >= Math.Max(1, sampleIndices.Count / 3);
+        bool isComplex = textPagesCount >= 2 && ((double)multiColumnPages / textPagesCount) >= 0.4;
+
+        string? author = CleanAuthorValue(doc.Information?.Author);
+        if (string.IsNullOrWhiteSpace(author))
+        {
+            author = TryInferAuthorFromFileName(pdfPath);
+        }
+
+        string? title = CleanTitleValue(doc.Information?.Title);
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            title = CleanDisplayTitle(title, author);
+        }
+
+        return new PdfInspectionResult
+        {
+            PageCount = totalPages,
+            SampledPages = sampleIndices.Count,
+            TotalExtractedChars = totalChars,
+            HasBookmarks = hasBookmarks,
+            HasSelectableText = hasSelectableText,
+            IsComplexLayout = isComplex,
+            DetectedTitle = title,
+            DetectedAuthor = author
+        };
     }
 
     public async Task<PdfConversionResult> ConvertAsync(
@@ -291,28 +303,40 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
 
         Directory.CreateDirectory(options.OutputDirectory);
 
-        var inspection = await InspectAsync(options.SourcePdfPath, cancellationToken);
-        if (inspection.PageCount <= 0)
-            throw new InvalidOperationException("El archivo PDF no contiene páginas válidas.");
+        // Apertura única del PDF: inspecciona metadatos/texto y, si es seleccionable, extrae el libro sin re-parsear el archivo.
+        var (inspection, bookTitle, bookAuthor, preExtractedContent) = await Task.Run(() =>
+        {
+            using var fs = new FileStream(options.SourcePdfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var doc = PdfDocument.Open(fs);
+            var insp = InspectDocument(doc, options.SourcePdfPath, cancellationToken);
+            if (insp.PageCount <= 0)
+                throw new InvalidOperationException("El archivo PDF no contiene páginas válidas.");
 
-        string? bookAuthor = CleanAuthorValue(options.AuthorOverride)
-            ?? inspection.DetectedAuthor
-            ?? TryInferAuthorFromTitleOrPath(options.TitleOverride ?? string.Empty, options.SourcePdfPath);
+            string? author = CleanAuthorValue(options.AuthorOverride)
+                ?? insp.DetectedAuthor
+                ?? TryInferAuthorFromTitleOrPath(options.TitleOverride ?? string.Empty, options.SourcePdfPath);
 
-        string rawTitle = !string.IsNullOrWhiteSpace(options.TitleOverride)
-            ? options.TitleOverride!.Trim()
-            : (!string.IsNullOrWhiteSpace(inspection.DetectedTitle)
-                ? inspection.DetectedTitle!
-                : Path.GetFileNameWithoutExtension(options.SourcePdfPath));
+            string rawT = !string.IsNullOrWhiteSpace(options.TitleOverride)
+                ? options.TitleOverride!.Trim()
+                : (!string.IsNullOrWhiteSpace(insp.DetectedTitle)
+                    ? insp.DetectedTitle!
+                    : Path.GetFileNameWithoutExtension(options.SourcePdfPath));
 
-        string bookTitle = CleanDisplayTitle(rawTitle, bookAuthor);
-        if (string.IsNullOrWhiteSpace(bookTitle))
-            bookTitle = Path.GetFileNameWithoutExtension(options.SourcePdfPath);
+            string title = CleanDisplayTitle(rawT, author);
+            if (string.IsNullOrWhiteSpace(title))
+                title = Path.GetFileNameWithoutExtension(options.SourcePdfPath);
+
+            ExtractedBookContent? extracted = insp.HasSelectableText
+                ? ExtractBookFromDocument(doc, title, progress, cancellationToken)
+                : null;
+
+            return (insp, title, author, extracted);
+        }, cancellationToken);
 
         bool useOcr = false;
         ExtractedBookContent content;
 
-        if (!inspection.HasSelectableText)
+        if (!inspection.HasSelectableText || preExtractedContent == null)
         {
             if (!options.UseOcrFallbackIfScanned || _pdfRenderer == null || _ocrExtractor == null || !_ocrExtractor.IsAvailable)
             {
@@ -330,9 +354,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         }
         else
         {
-            content = await Task.Run(
-                () => ExtractBookFromTextPdf(options.SourcePdfPath, bookTitle, progress, cancellationToken),
-                cancellationToken);
+            content = preExtractedContent;
         }
 
         content.Chapters = content.Chapters.Where(c => c.Blocks.Count > 0 || c.Footnotes.Count > 0).ToList();
@@ -426,15 +448,12 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         return chapters;
     }
 
-    private static ExtractedBookContent ExtractBookFromTextPdf(
-        string pdfPath,
+    private static ExtractedBookContent ExtractBookFromDocument(
+        PdfDocument doc,
         string bookTitle,
         IProgress<PdfConversionProgress>? progress,
         CancellationToken ct)
     {
-        using var fs = new FileStream(pdfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var doc = PdfDocument.Open(fs);
-
         int totalPages = doc.NumberOfPages;
         var allPagesLines = new List<List<ExtractedLine>>(totalPages);
         var allPagesImages = new List<List<ExtractedImage>>(totalPages);
@@ -1209,7 +1228,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
     {
         number = 0;
         if (string.IsNullOrWhiteSpace(text)) return false;
-        var m = Regex.Match(text.Trim(), @"^(?<n>\d{1,2})(?!\.\d)[.)]\s+");
+        var m = LeadingTopNumberRegex.Match(text.Trim());
         return m.Success && int.TryParse(m.Groups["n"].Value, out number);
     }
 
@@ -1376,18 +1395,22 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
     {
         var result = new List<ChapterDraft>();
         int sectionIdx = 1;
+        int currentParaCount = 0;
         ChapterDraft current = new() { Title = $"{baseTitle} — Parte {sectionIdx}" };
         result.Add(current);
 
         foreach (var block in source.Blocks)
         {
-            if (current.ParagraphCount >= targetParagraphsPerSection && block.Kind == BlockKind.Paragraph)
+            if (currentParaCount >= targetParagraphsPerSection && block.Kind == BlockKind.Paragraph)
             {
                 sectionIdx++;
                 current = new ChapterDraft { Title = $"{baseTitle} — Parte {sectionIdx}" };
                 result.Add(current);
+                currentParaCount = 0;
             }
             current.Blocks.Add(block);
+            if (block.Kind is BlockKind.Paragraph or BlockKind.Quote or BlockKind.BulletListItem or BlockKind.OrderedListItem or BlockKind.TocLink)
+                currentParaCount++;
         }
 
         return result;
@@ -1522,7 +1545,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         {
             string clean = StripInvalidXmlChars(r.Text);
             if (string.IsNullOrEmpty(clean)) continue;
-            clean = Regex.Replace(clean, @"\s+", " ");
+            clean = MultiWhitespaceRegex.Replace(clean, " ");
 
             if (result.Count > 0 && result[^1].Style == r.Style)
             {
@@ -2642,12 +2665,38 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
     {
         if (string.IsNullOrEmpty(text)) return string.Empty;
         string cleaned = StripInvalidXmlChars(text);
-        return Regex.Replace(cleaned, @"\s+", " ").Trim();
+        return MultiWhitespaceRegex.Replace(cleaned, " ").Trim();
     }
 
     public static string StripInvalidXmlChars(string? value)
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;
+
+        // Fast path: en el 99.9% de los textos PDF no hay caracteres XML inválidos; evita asignar StringBuilder.
+        bool needsCleaning = false;
+        for (int i = 0; i < value.Length; i++)
+        {
+            char ch = value[i];
+            if (char.IsHighSurrogate(ch))
+            {
+                if (i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                {
+                    i++;
+                    continue;
+                }
+                needsCleaning = true;
+                break;
+            }
+            if (char.IsLowSurrogate(ch) ||
+                !(ch == '\t' || ch == '\n' || ch == '\r' ||
+                  (ch >= 0x20 && ch <= 0xD7FF) ||
+                  (ch >= 0xE000 && ch <= 0xFFFD)))
+            {
+                needsCleaning = true;
+                break;
+            }
+        }
+        if (!needsCleaning) return value;
 
         var sb = new StringBuilder(value.Length);
         for (int i = 0; i < value.Length; i++)
