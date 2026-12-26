@@ -30,7 +30,7 @@ public static class FeedbackService
         sb.AppendLine(isEs ? "DIAGNÓSTICO TÉCNICO YOMU:" : "YOMU TECHNICAL DIAGNOSTICS:");
 
         // App & Runtime
-        sb.AppendLine($"• App: Yomu v1.0.0 (.NET {Environment.Version.Major}.{Environment.Version.Minor} | WinUI 3)");
+        sb.AppendLine($"• App: Yomu v{UpdateCheckService.CurrentVersion} (.NET {Environment.Version.Major}.{Environment.Version.Minor} | WinUI 3)");
         sb.AppendLine($"• SO: Windows {Environment.OSVersion.Version.Major}.{Environment.OSVersion.Version.Minor} (Build {Environment.OSVersion.Version.Build}) | {RuntimeInformation.ProcessArchitecture}");
 
         try
@@ -87,8 +87,8 @@ public static class FeedbackService
         {
             bool isEs = LocalizationService.Instance.IsSpanish;
             string subject = isEs
-                ? "Yomu - Sugerencia / Reporte de error (v1.0.0)"
-                : "Yomu - Feedback / Bug Report (v1.0.0)";
+                ? $"Yomu - Sugerencia / Reporte de error (v{UpdateCheckService.CurrentVersion})"
+                : $"Yomu - Feedback / Bug Report (v{UpdateCheckService.CurrentVersion})";
 
             string prompt = isEs
                 ? "Hola,\n\n[Describe tu sugerencia o el error encontrado aquí]:\n\n\n"

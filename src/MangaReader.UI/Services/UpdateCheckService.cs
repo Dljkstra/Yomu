@@ -6,7 +6,7 @@ namespace MangaReader.UI.Services;
 public class UpdateCheckResult
 {
     public bool HasUpdate { get; set; }
-    public string CurrentVersion { get; set; } = "1.0.0";
+    public string CurrentVersion { get; set; } = "1.1.0";
     public string LatestVersion { get; set; } = string.Empty;
     public string ReleaseUrl { get; set; } = string.Empty;
     public string ReleaseTitle { get; set; } = string.Empty;
@@ -16,7 +16,7 @@ public class UpdateCheckResult
 
 public static class UpdateCheckService
 {
-    public const string CurrentVersion = "1.0.0";
+    public const string CurrentVersion = "1.1.0";
     private static readonly HttpClient HttpClient = new()
     {
         Timeout = TimeSpan.FromSeconds(8)
@@ -30,8 +30,8 @@ public static class UpdateCheckService
 
     public static async Task<UpdateCheckResult> CheckForUpdatesAsync(string? owner = null, string? repo = null)
     {
-        string targetOwner = string.IsNullOrWhiteSpace(owner) ? "jose-emanuel-rojas-rivas" : owner;
-        string targetRepo = string.IsNullOrWhiteSpace(repo) ? "yomu" : repo;
+        string targetOwner = string.IsNullOrWhiteSpace(owner) ? "Dljkstra" : owner;
+        string targetRepo = string.IsNullOrWhiteSpace(repo) ? "Yomu" : repo;
         string url = $"https://api.github.com/repos/{targetOwner}/{targetRepo}/releases/latest";
 
         var result = new UpdateCheckResult

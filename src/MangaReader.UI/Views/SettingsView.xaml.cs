@@ -97,7 +97,7 @@ public sealed partial class SettingsView : UserControl
         if (SettingsResetDbBtnText != null) SettingsResetDbBtnText.Text = isEs ? "Reiniciar base de datos de la biblioteca" : "Reset library database";
 
         if (SettingsUpdatesHeader != null) SettingsUpdatesHeader.Text = isEs ? "Acerca de Yomu y Actualizaciones" : "About Yomu & Updates";
-        if (SettingsUpdatesDesc != null) SettingsUpdatesDesc.Text = isEs ? "Yomu - Lector Profesional de Manga, Cómics y Libros (v1.0.0). Aplicación nativa de código abierto y enfocada en privacidad." : "Yomu - Professional Manga, Comics & Book Reader (v1.0.0). Native open-source application focused on privacy.";
+        if (SettingsUpdatesDesc != null) SettingsUpdatesDesc.Text = isEs ? $"Yomu - Lector Profesional de Manga, Cómics y Libros (v{Services.UpdateCheckService.CurrentVersion}). Aplicación nativa de código abierto y enfocada en privacidad." : $"Yomu - Professional Manga, Comics & Book Reader (v{Services.UpdateCheckService.CurrentVersion}). Native open-source application focused on privacy.";
         if (SettingsCheckUpdatesBtnText != null) SettingsCheckUpdatesBtnText.Text = isEs ? "Buscar actualizaciones" : "Check for updates";
         if (BtnDownloadUpdate != null) BtnDownloadUpdate.Content = isEs ? "Descargar actualización" : "Download update";
         if (SettingsSupportHeader != null) SettingsSupportHeader.Text = loc["Settings_SupportHeader"];

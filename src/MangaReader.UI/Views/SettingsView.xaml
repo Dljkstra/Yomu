@@ -283,7 +283,7 @@
                   BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="12">
                     <TextBlock x:Name="SettingsUpdatesHeader" Text="Acerca de Yomu y Actualizaciones" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock x:Name="SettingsUpdatesDesc" Text="Yomu - Lector Profesional de Manga, Cómics y Libros (v1.0.0). Aplicación nativa de código abierto y enfocada en privacidad."
+                    <TextBlock x:Name="SettingsUpdatesDesc" Text="Yomu - Lector Profesional de Manga, Cómics y Libros (v1.1.0). Aplicación nativa de código abierto y enfocada en privacidad."
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
 
                     <StackPanel Orientation="Horizontal" Spacing="12">
