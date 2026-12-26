@@ -86,9 +86,11 @@ public sealed partial class BookLibraryView : UserControl
         if (BookFilterOcultos != null) BookFilterOcultos.Content = loc["Filter_Hidden"];
 
         if (CollectionHeaderText != null) CollectionHeaderText.Text = loc.IsSpanish ? "Mi Colección" : "My Collection";
-        if (ImportBookBtnText != null) ImportBookBtnText.Text = loc.IsSpanish ? "Importar libro EPUB" : "Import EPUB book";
+        if (BatchConvertPdfBtnText != null) BatchConvertPdfBtnText.Text = loc.IsSpanish ? "Convertir PDFs" : "Convert PDFs";
+        if (BatchConvertPdfBtn != null) ToolTipService.SetToolTip(BatchConvertPdfBtn, loc.IsSpanish ? "Convertir varios libros PDF a EPUB (100% offline)" : "Batch convert PDF books to EPUB (100% offline)");
+        if (ImportBookBtnText != null) ImportBookBtnText.Text = loc.IsSpanish ? "Importar libro" : "Import book";
         if (ImportFolderBtnText != null) ImportFolderBtnText.Text = loc.IsSpanish ? "Importar carpeta" : "Import folder";
-        if (EmptyImportBookBtnText != null) EmptyImportBookBtnText.Text = loc.IsSpanish ? "Importar libro EPUB" : "Import EPUB book";
+        if (EmptyImportBookBtnText != null) EmptyImportBookBtnText.Text = loc.IsSpanish ? "Importar libro" : "Import book";
         if (NewCategoryBtnText != null) NewCategoryBtnText.Text = loc["MangaLib_NewCategory"];
         if (EmptyLibraryTitleText != null) EmptyLibraryTitleText.Text = loc.IsSpanish ? "Tu biblioteca de libros está vacía" : "Your book library is empty";
         if (EmptyLibraryDescText != null) EmptyLibraryDescText.Text = loc.IsSpanish ? "Configura carpetas supervisadas para que la aplicación indexe tus libros automáticamente o importa archivos EPUB y PDF directamente." : "Configure watched folders to automatically index your books or import EPUB and PDF files directly.";
@@ -115,6 +117,11 @@ public sealed partial class BookLibraryView : UserControl
         {
             ViewModel.OpenBook(book);
         }
+    }
+
+    private async void OnBatchConvertPdfClicked(object sender, RoutedEventArgs e)
+    {
+        await Services.PdfToEpubWorkflow.RunBatchAsync(ViewModel.GetPdfBooksSnapshot(), this.XamlRoot);
     }
 
     private void OnClearSearchAndFilterClicked(object sender, RoutedEventArgs e)
@@ -162,6 +169,8 @@ public sealed partial class BookLibraryView : UserControl
         var buttons = new[]
         {
             (BookFilterTodos, "Todos"),
+            (BookFilterEpub, "EPUB"),
+            (BookFilterPdf, "PDF"),
             (BookFilterEnCurso, "En curso"),
             (BookFilterFavoritos, "Favoritos"),
             (BookFilterTerminados, "Terminados"),

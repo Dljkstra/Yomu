@@ -11,7 +11,7 @@ public sealed class PdfInspectionResult
     public bool HasBookmarks { get; init; }
     public bool HasSelectableText { get; init; }
     public bool IsComplexLayout { get; init; }
-    public string?DetectedTitle { get; init; }
+    public string? DetectedTitle { get; init; }
     public string? DetectedAuthor { get; init; }
 }
 
@@ -24,6 +24,7 @@ public sealed class PdfConversionOptions
     public required string OutputDirectory { get; init; }
     public string? TitleOverride { get; init; }
     public string? AuthorOverride { get; init; }
+    public bool HasExplicitAuthorOverride { get; init; }
     public string? CoverImagePath { get; init; }
     public string Language { get; init; } = "es";
     public bool UseOcrFallbackIfScanned { get; init; }

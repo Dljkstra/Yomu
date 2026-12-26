@@ -294,7 +294,7 @@ public static class ReaderScripts
             for (var i = 0; i < blocks.length; i++) {
               var t = (blocks[i].textContent || '').trim();
               if (t.length > 0) {
-                res.push({ index: i, text: t });
+                res.push({ index: i, text: t, isHeading: /^H[1-6]$/.test(blocks[i].tagName || '') });
               }
             }
             return res;

@@ -398,93 +398,26 @@ public partial class SettingsViewModel : ObservableObject
         await LoadHiddenBooksAsync();
     }
 
-    public async Task<bool> CreateBackupAsync(string destinationPath)
-    {
-        return await Task.Run(() =>
-        {
-            try
-            {
-                if (System.IO.File.Exists(destinationPath))
-                {
-                    System.IO.File.Delete(destinationPath);
-                }
-
-                using var zip = System.IO.Compression.ZipFile.Open(destinationPath, System.IO.Compression.ZipArchiveMode.Create);
-
-                // 1. Respaldar la base de datos SQLite
-                if (System.IO.File.Exists(DataPaths.DatabasePath))
-                {
-                    zip.CreateEntryFromFile(DataPaths.DatabasePath, "library.db");
-                }
-
-                // 2. Respaldar las portadas personalizadas y de categorías
-                if (System.IO.Directory.Exists(DataPaths.CoversPath))
-                {
-                    var files = System.IO.Directory.GetFiles(DataPaths.CoversPath, "*.*", System.IO.SearchOption.AllDirectories);
-                    foreach (var file in files)
-                    {
-                        string relative = System.IO.Path.GetRelativePath(DataPaths.CoversPath, file);
-                        zip.CreateEntryFromFile(file, System.IO.Path.Combine("Covers", relative));
-                    }
-                }
-
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        });
-    }
+    public Task<bool> CreateBackupAsync(string destinationPath)
+        => MangaReader.Infrastructure.Services.LibraryBackupService.CreateBackupAsync(
+            DataPaths.DatabasePath,
+            DataPaths.CoversPath,
+            destinationPath);
 
     public async Task<bool> RestoreBackupAsync(string sourcePath)
     {
-        return await Task.Run(async () =>
+        bool ok = await MangaReader.Infrastructure.Services.LibraryBackupService.RestoreBackupAsync(
+            sourcePath,
+            DataPaths.DatabasePath,
+            DataPaths.CoversPath);
+
+        if (ok)
         {
-            try
-            {
-                if (!System.IO.File.Exists(sourcePath)) return false;
+            await LoadWatchedFoldersAsync();
+            await LoadHiddenBooksAsync();
+            MainPage.Instance?.RequestRefreshLibraries();
+        }
 
-                string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"yomu_restore_{Guid.NewGuid():N}");
-                System.IO.Compression.ZipFile.ExtractToDirectory(sourcePath, tempDir, true);
-
-                string dbFile = System.IO.Path.Combine(tempDir, "library.db");
-                if (!System.IO.File.Exists(dbFile))
-                {
-                    try { System.IO.Directory.Delete(tempDir, true); } catch { }
-                    return false;
-                }
-
-                // Liberar conexiones activas de SQLite
-                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-                await Task.Delay(150);
-
-                // Reemplazar base de datos
-                System.IO.File.Copy(dbFile, DataPaths.DatabasePath, true);
-
-                // Restaurar portadas
-                string coversSrc = System.IO.Path.Combine(tempDir, "Covers");
-                if (System.IO.Directory.Exists(coversSrc))
-                {
-                    System.IO.Directory.CreateDirectory(DataPaths.CoversPath);
-                    var files = System.IO.Directory.GetFiles(coversSrc, "*.*", System.IO.SearchOption.AllDirectories);
-                    foreach (var file in files)
-                    {
-                        string dest = System.IO.Path.Combine(DataPaths.CoversPath, System.IO.Path.GetFileName(file));
-                        System.IO.File.Copy(file, dest, true);
-                    }
-                }
-
-                try { System.IO.Directory.Delete(tempDir, true); } catch { }
-
-                await LoadWatchedFoldersAsync();
-                await LoadHiddenBooksAsync();
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        });
+        return ok;
     }
 }

@@ -8,6 +8,7 @@ using MangaReader.Domain.Interfaces;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.WordExtractor;
+using UglyToad.PdfPig.Exceptions;
 using UglyToad.PdfPig.Outline;
 using VersOne.Epub;
 
@@ -96,6 +97,10 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         @"\s+",
         RegexOptions.Compiled);
 
+    private static readonly Regex SceneBreakRegex = new(
+        @"^\s*(?:(?:\*\s*){3,}|(?:[-–—]\s*){3,}|(?:~\s*){3,}|(?:•\s*){3,}|(?:#\s*){3,}|(?:·\s*){3,}|(?:=\s*){3,}|(?:§\s*){2,})\s*$",
+        RegexOptions.Compiled);
+
     private static readonly Regex OrderedListStartRegex = new(
         @"^(?<num>\d{1,3})[.)]\s+(?<body>.+)$",
         RegexOptions.Compiled);
@@ -164,7 +169,8 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         BulletListItem,
         OrderedListItem,
         Image,
-        TocLink
+        TocLink,
+        SceneBreak
     }
 
     private enum HeadingKind
@@ -216,8 +222,21 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         return Task.Run(() =>
         {
             using var fs = new FileStream(pdfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var doc = PdfDocument.Open(fs);
-            return InspectDocument(doc, pdfPath, cancellationToken);
+            PdfDocument doc;
+            try
+            {
+                doc = PdfDocument.Open(fs);
+            }
+            catch (PdfDocumentEncryptedException ex)
+            {
+                throw new InvalidOperationException(
+                    "Este archivo PDF está protegido con contraseña y no puede convertirse sin desbloquearlo primero.", ex);
+            }
+
+            using (doc)
+            {
+                return InspectDocument(doc, pdfPath, cancellationToken);
+            }
         }, cancellationToken);
     }
 
@@ -307,30 +326,45 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         var (inspection, bookTitle, bookAuthor, preExtractedContent) = await Task.Run(() =>
         {
             using var fs = new FileStream(options.SourcePdfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var doc = PdfDocument.Open(fs);
-            var insp = InspectDocument(doc, options.SourcePdfPath, cancellationToken);
-            if (insp.PageCount <= 0)
-                throw new InvalidOperationException("El archivo PDF no contiene páginas válidas.");
+            PdfDocument doc;
+            try
+            {
+                doc = PdfDocument.Open(fs);
+            }
+            catch (PdfDocumentEncryptedException ex)
+            {
+                throw new InvalidOperationException(
+                    "Este archivo PDF está protegido con contraseña y no puede convertirse sin desbloquearlo primero.", ex);
+            }
 
-            string? author = CleanAuthorValue(options.AuthorOverride)
-                ?? insp.DetectedAuthor
-                ?? TryInferAuthorFromTitleOrPath(options.TitleOverride ?? string.Empty, options.SourcePdfPath);
+            using (doc)
+            {
+                var insp = InspectDocument(doc, options.SourcePdfPath, cancellationToken);
+                if (insp.PageCount <= 0)
+                    throw new InvalidOperationException("El archivo PDF no contiene páginas válidas.");
 
-            string rawT = !string.IsNullOrWhiteSpace(options.TitleOverride)
-                ? options.TitleOverride!.Trim()
-                : (!string.IsNullOrWhiteSpace(insp.DetectedTitle)
-                    ? insp.DetectedTitle!
-                    : Path.GetFileNameWithoutExtension(options.SourcePdfPath));
+                string? author = options.HasExplicitAuthorOverride
+                    ? CleanAuthorValue(options.AuthorOverride)
+                    : (CleanAuthorValue(options.AuthorOverride)
+                        ?? insp.DetectedAuthor
+                        ?? TryInferAuthorFromTitleOrPath(options.TitleOverride ?? string.Empty, options.SourcePdfPath));
 
-            string title = CleanDisplayTitle(rawT, author);
-            if (string.IsNullOrWhiteSpace(title))
-                title = Path.GetFileNameWithoutExtension(options.SourcePdfPath);
+                string rawT = !string.IsNullOrWhiteSpace(options.TitleOverride)
+                    ? options.TitleOverride!.Trim()
+                    : (!string.IsNullOrWhiteSpace(insp.DetectedTitle)
+                        ? insp.DetectedTitle!
+                        : Path.GetFileNameWithoutExtension(options.SourcePdfPath));
 
-            ExtractedBookContent? extracted = insp.HasSelectableText
-                ? ExtractBookFromDocument(doc, title, progress, cancellationToken)
-                : null;
+                string title = CleanDisplayTitle(rawT, author);
+                if (string.IsNullOrWhiteSpace(title))
+                    title = Path.GetFileNameWithoutExtension(options.SourcePdfPath);
 
-            return (insp, title, author, extracted);
+                ExtractedBookContent? extracted = insp.HasSelectableText
+                    ? ExtractBookFromDocument(doc, title, progress, cancellationToken)
+                    : null;
+
+                return (insp, title, author, extracted);
+            }
         }, cancellationToken);
 
         bool useOcr = false;
@@ -786,6 +820,19 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 }
             }
 
+            // 2c. Separadores de escena decorativos (* * *, ***, ~ ~ ~, — — —)
+            if (!inTocSection && SceneBreakRegex.IsMatch(line.Text))
+            {
+                FlushParagraph();
+                EnsureCurrentChapter();
+                if (currentChapter!.Blocks.Count == 0 || currentChapter.Blocks[^1].Kind != BlockKind.SceneBreak)
+                {
+                    currentChapter.Blocks.Add(new ContentBlock(BlockKind.SceneBreak, string.Empty));
+                }
+                prevBodyLine = null;
+                continue;
+            }
+
             // 3. Detección jerárquica de capítulos (h1) y subtítulos (h2)
             if (!hasExplicitBookmarks)
             {
@@ -1142,6 +1189,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (text.Length < 2 || text.Length > 105) return false;
         if (TocEntryLineRegex.IsMatch(text)) return false;
         if (SpacedSingleLettersRegex.IsMatch(text)) return false;
+        if (SceneBreakRegex.IsMatch(text)) return false;
 
         if (line.FontSize >= bodyFontSize * 1.15) return true;
         if (ChapterHeadingRegex.IsMatch(text)) return true;
@@ -1169,6 +1217,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (currentLength + 1 + nextText.Length > 175) return false;
         if (TocEntryLineRegex.IsMatch(nextText)) return false;
         if (SpacedSingleLettersRegex.IsMatch(nextText)) return false;
+        if (SceneBreakRegex.IsMatch(nextText)) return false;
 
         double fontTolerance = Math.Max(1.8, first.FontSize * 0.14);
         if (Math.Abs(next.FontSize - first.FontSize) > fontTolerance)
@@ -1245,6 +1294,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
         if (char.IsLower(text[0])) return HeadingKind.None;
         if (TocEntryLineRegex.IsMatch(text)) return HeadingKind.None;
         if (SpacedSingleLettersRegex.IsMatch(text)) return HeadingKind.None;
+        if (SceneBreakRegex.IsMatch(text)) return HeadingKind.None;
 
         if (text.Equals(bookTitle, StringComparison.OrdinalIgnoreCase) && line.PageNumber > 2)
             return HeadingKind.None;
@@ -2318,6 +2368,7 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                 figure.epub-figure img { max-width: 100%; height: auto; display: inline-block; border-radius: 4px; }
                 section.footnotes { margin-top: 2em; font-size: 0.88em; opacity: 0.88; }
                 section.footnotes hr { border: 0; border-top: 1px solid currentColor; opacity: 0.25; margin-bottom: 0.8em; }
+                hr.scene-break { border: 0; text-align: center; margin: 1.6em auto; width: 35%; border-top: 1px solid currentColor; opacity: 0.35; }
                 """);
         }
 
@@ -2403,6 +2454,9 @@ public sealed class PdfToEpubConverterService : IPdfToEpubConverter
                         break;
                     case BlockKind.TocLink:
                         w.WriteLine($"  <p class=\"toc-entry\"><a href=\"{XmlEscape(block.TargetHref)}\">{XmlEscape(block.Text)}</a></p>");
+                        break;
+                    case BlockKind.SceneBreak:
+                        w.WriteLine("  <hr class=\"scene-break\" />");
                         break;
                     default:
                         w.WriteLine($"  <p>{RenderInlineHtml(block, content.AllowBoldSpans, content.AllowItalicSpans)}</p>");

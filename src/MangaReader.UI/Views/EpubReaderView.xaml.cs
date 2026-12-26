@@ -614,15 +614,18 @@ public sealed partial class EpubReaderView : UserControl
             string rawJson = await EpubWebView.ExecuteScriptAsync("JSON.stringify(window.getTTSBlocks ? window.getTTSBlocks() : [])");
             string unescaped = JsonSerializer.Deserialize<string>(rawJson) ?? "[]";
             using var doc = JsonDocument.Parse(unescaped);
-            var sentences = new List<(int BlockIndex, string Text)>();
+            var sentences = new List<(int BlockIndex, string Text, bool IsHeading)>();
             foreach (var el in doc.RootElement.EnumerateArray())
             {
                 int idx = el.TryGetProperty("index", out var idxProp) ? idxProp.GetInt32() : 0;
                 string txt = el.TryGetProperty("text", out var txtProp) ? txtProp.GetString() ?? "" : "";
-                string normalized = Domain.Common.TtsTextPreprocessor.NormalizeForSpeech(txt);
+                bool isHeading = el.TryGetProperty("isHeading", out var hProp) && hProp.ValueKind == JsonValueKind.True;
+                string normalized = isHeading
+                    ? Domain.Common.TtsTextPreprocessor.PrepareHeadingForSpeech(txt)
+                    : Domain.Common.TtsTextPreprocessor.NormalizeForSpeech(txt);
                 foreach (string sentence in Domain.Common.TtsTextPreprocessor.SplitIntoSentences(normalized))
                 {
-                    sentences.Add((idx, sentence));
+                    sentences.Add((idx, sentence, isHeading));
                 }
             }
 
@@ -649,7 +652,7 @@ public sealed partial class EpubReaderView : UserControl
                     {
                         if (token.IsCancellationRequested) break;
                         bool isParagraphBreak = idx + 1 < sentences.Count && sentences[idx + 1].BlockIndex != sentences[idx].BlockIndex;
-                        int trailingMs = isParagraphBreak ? 460 : 250;
+                        int trailingMs = sentences[idx].IsHeading ? 680 : (isParagraphBreak ? 460 : 250);
                         float curSpeed = _activeTtsSpeed;
 
                         var res = await Services.AppServices.NeuralTts.SynthesizePcm16Async(

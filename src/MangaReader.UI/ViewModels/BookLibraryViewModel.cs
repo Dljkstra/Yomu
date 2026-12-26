@@ -54,6 +54,13 @@ public partial class BookLibraryViewModel : ObservableObject
     private Book? _featuredBook;
 
     [ObservableProperty]
+    private bool _hasPdfBooks;
+
+    private List<Book> _allPdfBooks = new();
+
+    public IReadOnlyList<Book> GetPdfBooksSnapshot() => _allPdfBooks.ToList();
+
+    [ObservableProperty]
     private string _totalTitlesText = "0 Títulos";
 
     public ObservableCollection<Book> Books { get; } = new();
@@ -131,7 +138,21 @@ public partial class BookLibraryViewModel : ObservableObject
                 list = await _bookRepository.GetAllAsync(ContentType.Book, includeHidden: showHidden);
             }
 
-            if (SelectedFilter == "En curso")
+            if (!showHidden)
+            {
+                _allPdfBooks = list.Where(b => b.Format == FormatType.Pdf).ToList();
+                HasPdfBooks = _allPdfBooks.Count > 0;
+            }
+
+            if (SelectedFilter == "EPUB")
+            {
+                list = list.Where(b => b.Format == FormatType.Epub).ToList();
+            }
+            else if (SelectedFilter == "PDF")
+            {
+                list = list.Where(b => b.Format == FormatType.Pdf).ToList();
+            }
+            else if (SelectedFilter == "En curso")
             {
                 list = list.Where(b => b.ReadingPosition > 0 && !b.IsCompleted).ToList();
             }

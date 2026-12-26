@@ -15,7 +15,7 @@
     <a href="https://learn.microsoft.com/windows/apps/winui/winui3/"><img src="https://img.shields.io/badge/WinUI-3.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="WinUI 3" /></a>
     <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Tests-121%20Passed-brightgreen?style=for-the-badge" alt="121 Tests Passed" />
+    <img src="https://img.shields.io/badge/Tests-148%20Passed-brightgreen?style=for-the-badge" alt="148 Tests Passed" />
     <img src="https://img.shields.io/badge/Privacidad-100%25%20Offline-blue?style=for-the-badge" alt="100% Offline" />
   </p>
 
@@ -94,7 +94,7 @@
       <td><b>Biblioteca Dual Unificada</b></td>
       <td>
         Separación estricta y navegación optimizada para <b>Mangas/Cómics</b> y <b>Libros Digitales</b>.<br />
-        Incluye carrusel Hero en Inicio, Manga y Libros, sección "Continuar Leyendo" con arrastre por ratón, estadísticas semanales con racha diaria, categorización personalizada y colecciones inteligentes (<i>Todos, En curso, Favoritos, Terminados, Sin empezar, Casi terminados &gt;50%, Ocultos</i>).
+        Incluye carrusel Hero en Inicio, Manga y Libros, sección "Continuar Leyendo" con arrastre por ratón, estadísticas semanales con racha diaria, categorización personalizada y colecciones inteligentes (<i>Todos, EPUB, PDF, En curso, Favoritos, Terminados, Sin empezar, Casi terminados &gt;50%, Ocultos</i>).
       </td>
     </tr>
     <tr>
@@ -114,6 +114,14 @@
         • Control total de tipografía, interlineado, márgenes, tabla de contenidos (TOC) interactiva, resaltados, marcadores y notas.<br />
         • <b>Voces neuronales 100% offline</b> integradas con <code>Sherpa-ONNX</code> + modelos Piper (<i>Dave, Claude, Daniela, Lessac</i>) y respaldo nativo de Windows SpeechSynthesizer.<br />
         • <b>Ambiente Sonoro Offline</b> integrado para lectura de libros (<i>Lluvia suave, Chimenea, Brisa / Bosque, Enfoque</i>) con síntesis procedural sin archivos externos ni conexión.
+      </td>
+    </tr>
+    <tr>
+      <td><b>Conversor Offline PDF → EPUB 3</b></td>
+      <td>
+        • Conversión individual o por lotes 100% offline manteniendo el PDF original intacto (solo lectura).<br />
+        • Preserva cursivas, negritas, citas en bloque, listas (<code>ul</code>/<code>ol</code>), separadores de escena, notas al pie, imágenes embebidas deduplicadas, índice navegable y lectura en 2 columnas.<br />
+        • Ficha editable previa de título/autor/idioma, detección de PDFs escaneados (con respaldo Windows OCR) o protegidos con contraseña, y copia de seguridad WAL-safe (<code>.yomubackup</code>).
       </td>
     </tr>
     <tr>

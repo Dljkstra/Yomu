@@ -27,6 +27,30 @@ public static class PdfToEpubWorkflow
         }
     }
 
+    public static async Task RunBatchAsync(IReadOnlyList<Book>? books, XamlRoot? xamlRoot)
+    {
+        if (books == null || xamlRoot == null) return;
+        if (Interlocked.CompareExchange(ref _isRunning, 1, 0) != 0) return;
+
+        try
+        {
+            await RunBatchCoreAsync(books, xamlRoot);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isRunning, 0);
+        }
+    }
+
+    private static bool IsEncryptedPdfException(Exception ex)
+    {
+        return ex is UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException
+            || ex.InnerException is UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException
+            || (ex.Message?.Contains("contraseña", StringComparison.OrdinalIgnoreCase) ?? false)
+            || (ex.Message?.Contains("password", StringComparison.OrdinalIgnoreCase) ?? false)
+            || (ex.Message?.Contains("encrypted", StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
     private static async Task RunInteractiveCoreAsync(Book sourceBook, XamlRoot xamlRoot)
     {
         bool isEs = AppServices.Loc.IsSpanish;
@@ -47,10 +71,22 @@ public static class PdfToEpubWorkflow
         }
         catch (Exception ex)
         {
-            await ShowMessageAsync(
-                xamlRoot,
-                isEs ? "No se pudo analizar el PDF" : "Could not inspect PDF",
-                ex.Message);
+            if (IsEncryptedPdfException(ex))
+            {
+                await ShowMessageAsync(
+                    xamlRoot,
+                    isEs ? "PDF protegido con contraseña" : "Password-protected PDF",
+                    isEs
+                        ? "Este PDF requiere una contraseña para abrirse y no puede convertirse a EPUB sin desbloquearlo primero. El archivo original permanece intacto."
+                        : "This PDF is password-protected and cannot be converted to EPUB without unlocking it first. Your original file remains untouched.");
+            }
+            else
+            {
+                await ShowMessageAsync(
+                    xamlRoot,
+                    isEs ? "No se pudo analizar el PDF" : "Could not inspect PDF",
+                    ex.Message);
+            }
             return;
         }
 
@@ -212,6 +248,7 @@ public static class PdfToEpubWorkflow
             OutputDirectory = targetDir,
             TitleOverride = chosenTitle,
             AuthorOverride = chosenAuthor,
+            HasExplicitAuthorOverride = true,
             CoverImagePath = sourceBook.CoverPath,
             Language = chosenLanguage,
             UseOcrFallbackIfScanned = useOcr
@@ -241,15 +278,27 @@ public static class PdfToEpubWorkflow
 
         if (failure != null || result == null)
         {
-            await ShowMessageAsync(
-                xamlRoot,
-                isEs ? "No se pudo convertir a EPUB" : "Could not convert to EPUB",
-                failure?.Message ?? (isEs ? "Error desconocido durante la conversión." : "Unknown conversion error."));
+            if (failure != null && IsEncryptedPdfException(failure))
+            {
+                await ShowMessageAsync(
+                    xamlRoot,
+                    isEs ? "PDF protegido con contraseña" : "Password-protected PDF",
+                    isEs
+                        ? "Este PDF requiere una contraseña para abrirse y no puede convertirse a EPUB sin desbloquearlo primero. El archivo original permanece intacto."
+                        : "This PDF is password-protected and cannot be converted to EPUB without unlocking it first. Your original file remains untouched.");
+            }
+            else
+            {
+                await ShowMessageAsync(
+                    xamlRoot,
+                    isEs ? "No se pudo convertir a EPUB" : "Could not convert to EPUB",
+                    failure?.Message ?? (isEs ? "Error desconocido durante la conversión." : "Unknown conversion error."));
+            }
             return;
         }
 
         // Registrar o actualizar el nuevo EPUB en la biblioteca de libros
-        Book epubBook = await RegisterConvertedBookAsync(sourceBook, result);
+        Book epubBook = await RegisterConvertedBookAsync(sourceBook, result, useExplicitResultAuthor: true);
         MainPage.Instance?.RequestRefreshLibraries();
 
         if (openAutomatically)
@@ -276,21 +325,231 @@ public static class PdfToEpubWorkflow
         }
     }
 
-    private static async Task<Book> RegisterConvertedBookAsync(Book sourcePdf, PdfConversionResult result)
+    private static async Task RunBatchCoreAsync(IReadOnlyList<Book> books, XamlRoot xamlRoot)
+    {
+        bool isEs = AppServices.Loc.IsSpanish;
+        var pdfBooks = books
+            .Where(b => b.Format == FormatType.Pdf && !string.IsNullOrWhiteSpace(b.FilePath) && File.Exists(b.FilePath))
+            .ToList();
+
+        if (pdfBooks.Count == 0)
+        {
+            await ShowMessageAsync(
+                xamlRoot,
+                isEs ? "Sin PDFs disponibles" : "No PDFs available",
+                isEs ? "No se encontraron archivos PDF válidos para convertir en tu biblioteca." : "No valid PDF files were found to convert in your library.");
+            return;
+        }
+
+        var existingBooks = await AppServices.BookRepository.GetAllAsync(ContentType.Book, includeHidden: true);
+        var existingEpubTitles = new HashSet<string>(
+            existingBooks
+                .Where(b => b.Format == FormatType.Epub && !string.IsNullOrWhiteSpace(b.Title))
+                .Select(b => MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanDisplayTitle(b.Title, b.Author)),
+            StringComparer.OrdinalIgnoreCase);
+
+        bool HasExistingEpub(Book pdf)
+        {
+            string? cleanAuthor = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(pdf.Author);
+            string cleanTitle = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanDisplayTitle(pdf.Title, cleanAuthor);
+            if (!string.IsNullOrWhiteSpace(cleanTitle) && existingEpubTitles.Contains(cleanTitle))
+                return true;
+
+            string safeName = MangaReader.Infrastructure.Services.PdfToEpubConverterService.SanitizeFileName(
+                string.IsNullOrWhiteSpace(cleanTitle) ? Path.GetFileNameWithoutExtension(pdf.FilePath) : cleanTitle);
+
+            string? dir = Path.GetDirectoryName(pdf.FilePath);
+            if (!string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, safeName + ".epub")))
+                return true;
+
+            return File.Exists(Path.Combine(DataPaths.ConvertedBooksPath, safeName + ".epub"));
+        }
+
+        var skipExistingCheck = new CheckBox
+        {
+            Content = isEs ? "Omitir los que ya tienen versión EPUB" : "Skip PDFs that already have an EPUB version",
+            IsChecked = true
+        };
+
+        var confirmPanel = new StackPanel { Spacing = 10, MinWidth = 360 };
+        confirmPanel.Children.Add(new TextBlock
+        {
+            Text = isEs
+                ? $"Se encontraron {pdfBooks.Count} libros PDF para convertir a EPUB 3 (100% offline).\n\n• Los PDFs originales permanecerán intactos.\n• Los PDFs escaneados sin texto o protegidos con contraseña se omitirán automáticamente."
+                : $"Found {pdfBooks.Count} PDF books to convert to EPUB 3 (100% offline).\n\n• Original PDFs remain untouched.\n• Scanned image-only or password-protected PDFs will be skipped automatically.",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 13
+        });
+        confirmPanel.Children.Add(skipExistingCheck);
+
+        var confirmDialog = new ContentDialog
+        {
+            Title = isEs ? "Conversión por lotes PDF → EPUB" : "Batch Convert PDF → EPUB",
+            Content = confirmPanel,
+            PrimaryButtonText = isEs ? "Iniciar conversión" : "Start conversion",
+            CloseButtonText = isEs ? "Cancelar" : "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = xamlRoot
+        };
+
+        if (await confirmDialog.ShowAsync() != ContentDialogResult.Primary)
+            return;
+
+        bool skipExisting = skipExistingCheck.IsChecked == true;
+        using var cts = new CancellationTokenSource();
+
+        var statusLabel = new TextBlock
+        {
+            Text = isEs ? "Preparando cola de conversión..." : "Preparing conversion queue...",
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap
+        };
+        var progressBar = new ProgressBar
+        {
+            Minimum = 0,
+            Maximum = Math.Max(1, pdfBooks.Count),
+            Value = 0,
+            Margin = new Thickness(0, 10, 0, 0)
+        };
+        var progressPanel = new StackPanel { Spacing = 6, MinWidth = 360 };
+        progressPanel.Children.Add(statusLabel);
+        progressPanel.Children.Add(progressBar);
+
+        var progressDialog = new ContentDialog
+        {
+            Title = isEs ? "Convirtiendo PDFs a EPUB..." : "Converting PDFs to EPUB...",
+            Content = progressPanel,
+            CloseButtonText = isEs ? "Cancelar" : "Cancel",
+            XamlRoot = xamlRoot
+        };
+
+        bool completedNormally = false;
+        progressDialog.Closing += (_, _) =>
+        {
+            if (!completedNormally && !cts.IsCancellationRequested)
+                cts.Cancel();
+        };
+
+        int converted = 0, skippedExisting = 0, skippedScanned = 0, failed = 0;
+        var errorNotes = new List<string>();
+        var dialogTask = progressDialog.ShowAsync().AsTask();
+
+        try
+        {
+            for (int i = 0; i < pdfBooks.Count; i++)
+            {
+                if (cts.IsCancellationRequested) break;
+                var pdf = pdfBooks[i];
+                string displayName = string.IsNullOrWhiteSpace(pdf.Title) ? Path.GetFileNameWithoutExtension(pdf.FilePath) : pdf.Title;
+                statusLabel.Text = isEs
+                    ? $"Libro {i + 1} de {pdfBooks.Count}: {displayName}"
+                    : $"Book {i + 1} of {pdfBooks.Count}: {displayName}";
+                progressBar.Value = i;
+
+                if (skipExisting && HasExistingEpub(pdf))
+                {
+                    skippedExisting++;
+                    continue;
+                }
+
+                try
+                {
+                    var inspection = await AppServices.PdfToEpubConverter.InspectAsync(pdf.FilePath, cts.Token);
+                    if (!inspection.HasSelectableText)
+                    {
+                        skippedScanned++;
+                        continue;
+                    }
+
+                    string? cleanAuthor = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(pdf.Author)
+                        ?? inspection.DetectedAuthor;
+                    string rawTitle = !string.IsNullOrWhiteSpace(inspection.DetectedTitle) ? inspection.DetectedTitle! : pdf.Title;
+                    string cleanTitle = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanDisplayTitle(rawTitle, cleanAuthor);
+
+                    var options = new PdfConversionOptions
+                    {
+                        SourcePdfPath = pdf.FilePath,
+                        OutputDirectory = ResolveWritableOutputDirectory(pdf.FilePath),
+                        TitleOverride = string.IsNullOrWhiteSpace(cleanTitle) ? null : cleanTitle,
+                        AuthorOverride = cleanAuthor,
+                        HasExplicitAuthorOverride = false,
+                        CoverImagePath = pdf.CoverPath,
+                        Language = isEs ? "es" : "en",
+                        UseOcrFallbackIfScanned = false
+                    };
+
+                    var res = await AppServices.PdfToEpubConverter.ConvertAsync(options, progress: null, cts.Token);
+                    await RegisterConvertedBookAsync(pdf, res, useExplicitResultAuthor: false);
+                    converted++;
+                    if (!string.IsNullOrWhiteSpace(res.Title))
+                        existingEpubTitles.Add(res.Title);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    if (errorNotes.Count < 4)
+                    {
+                        string reason = IsEncryptedPdfException(ex)
+                            ? (isEs ? "protegido con contraseña" : "password-protected")
+                            : ex.Message;
+                        errorNotes.Add($"• {displayName}: {reason}");
+                    }
+                }
+            }
+
+            progressBar.Value = pdfBooks.Count;
+        }
+        finally
+        {
+            completedNormally = true;
+            try { progressDialog.Hide(); } catch { }
+            try { await dialogTask; } catch { }
+        }
+
+        if (converted > 0)
+            MainPage.Instance?.RequestRefreshLibraries();
+
+        string summary = isEs
+            ? $"• Convertidos: {converted}\n• Omitidos (ya tenían EPUB): {skippedExisting}\n• Omitidos (escaneados sin texto): {skippedScanned}\n• Con error o contraseña: {failed}"
+            : $"• Converted: {converted}\n• Skipped (already had EPUB): {skippedExisting}\n• Skipped (scanned image-only): {skippedScanned}\n• Failed or password-protected: {failed}";
+
+        if (cts.IsCancellationRequested)
+        {
+            summary = (isEs ? "Conversión detenida por el usuario.\n\n" : "Conversion stopped by user.\n\n") + summary;
+        }
+
+        if (errorNotes.Count > 0)
+        {
+            summary += "\n\n" + string.Join("\n", errorNotes);
+        }
+
+        await ShowMessageAsync(
+            xamlRoot,
+            isEs ? "Resumen de conversión por lotes" : "Batch conversion summary",
+            summary);
+    }
+
+    private static async Task<Book> RegisterConvertedBookAsync(Book sourcePdf, PdfConversionResult result, bool useExplicitResultAuthor = false)
     {
         var fi = new FileInfo(result.OutputEpubPath);
         var existing = await AppServices.BookRepository.GetByPathAsync(result.OutputEpubPath);
         string? coverPath = sourcePdf.CoverPath;
 
         string? cleanSourceAuthor = MangaReader.Infrastructure.Services.PdfToEpubConverterService.CleanAuthorValue(sourcePdf.Author);
-        string resolvedAuthor = !string.IsNullOrWhiteSpace(cleanSourceAuthor) ? cleanSourceAuthor : (result.Author ?? string.Empty);
+        string resolvedAuthor = useExplicitResultAuthor
+            ? (result.Author ?? string.Empty)
+            : (!string.IsNullOrWhiteSpace(cleanSourceAuthor) ? cleanSourceAuthor : (result.Author ?? string.Empty));
 
         if (existing != null)
         {
             existing.ContentType = ContentType.Book;
             existing.Format = FormatType.Epub;
             existing.Title = result.Title;
-            if (!string.IsNullOrWhiteSpace(resolvedAuthor)) existing.Author = resolvedAuthor;
+            if (useExplicitResultAuthor || !string.IsNullOrWhiteSpace(resolvedAuthor)) existing.Author = resolvedAuthor;
             if (!string.IsNullOrWhiteSpace(sourcePdf.Description)) existing.Description = sourcePdf.Description;
             if (!string.IsNullOrWhiteSpace(sourcePdf.CategoryId)) existing.CategoryId = sourcePdf.CategoryId;
             if (!string.IsNullOrWhiteSpace(coverPath) && File.Exists(coverPath))

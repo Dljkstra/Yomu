@@ -15,11 +15,26 @@ public static partial class TtsTextPreprocessor
     [GeneratedRegex(@"\s{2,}")]
     private static partial Regex MultiSpaceRegex();
 
+    [GeneratedRegex(@"^\s*(?:[\*\-~—–•·=#§_]\s*){3,}$")]
+    private static partial Regex DecorativeLineRegex();
+
+    [GeneratedRegex(@"\.{4,}\s*\d{0,4}")]
+    private static partial Regex DotLeaderRegex();
+
+    [GeneratedRegex(@"(?:,\s*){2,}")]
+    private static partial Regex RepeatedCommaRegex();
+
     public static string NormalizeForSpeech(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return string.Empty;
 
         string s = text.Trim();
+
+        // Ignorar líneas puramente decorativas / separadores de escena (***, * * *, ~ ~ ~, — — —)
+        if (DecorativeLineRegex().IsMatch(s)) return string.Empty;
+
+        // Limpiar puntos guía de índices (ej. "Capítulo 1 ............ 12")
+        s = DotLeaderRegex().Replace(s, ", ");
 
         // Comillas angulares y dobles tipo << >> / « »
         s = s.Replace("<<", " ").Replace(">>", " ")
@@ -36,9 +51,31 @@ public static partial class TtsTextPreprocessor
         s = s.Replace("...", ", ").Replace("…", ", ");
         s = s.Replace(";", ", ");
 
+        s = RepeatedCommaRegex().Replace(s, ", ");
         s = WhitespaceRegex().Replace(s, " ");
-        s = MultiSpaceRegex().Replace(s, " ").Trim();
+        s = MultiSpaceRegex().Replace(s, " ").Trim().TrimStart(',', ' ').TrimEnd();
+
+        if (!s.Any(char.IsLetterOrDigit))
+            return string.Empty;
+
         return s;
+    }
+
+    /// <summary>
+    /// Normaliza un encabezado (h1–h6) añadiendo cierre tonal si no tiene puntuación final.
+    /// </summary>
+    public static string PrepareHeadingForSpeech(string? text)
+    {
+        string normalized = NormalizeForSpeech(text);
+        if (string.IsNullOrEmpty(normalized)) return string.Empty;
+
+        char last = normalized[^1];
+        if (last is not ('.' or '!' or '?' or ':'))
+        {
+            normalized = normalized.TrimEnd(',') + ".";
+        }
+
+        return normalized;
     }
 
     /// <summary>

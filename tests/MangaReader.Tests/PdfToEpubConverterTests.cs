@@ -550,6 +550,50 @@ public sealed class PdfToEpubConverterTests : IDisposable
         Assert.StartsWith("_CON", Path.GetFileNameWithoutExtension(res.OutputEpubPath));
     }
 
+    [Fact]
+    public async Task ConvertAsync_SceneBreaksAndExplicitEmptyAuthor_EmitsHrAndRespectsBlankAuthor()
+    {
+        var builder = new PdfDocumentBuilder();
+        var bodyFont = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var boldFont = builder.AddStandard14Font(Standard14Font.HelveticaBold);
+
+        var p1 = builder.AddPage(PageSize.A4);
+        p1.AddText("1. PRIMERA ESCENA", 16, new PdfPoint(72, 740), boldFont);
+        p1.AddText("El protagonista observa el horizonte en completo silencio.", 11, new PdfPoint(72, 700), bodyFont);
+        p1.AddText("* * *", 11, new PdfPoint(270, 665), bodyFont);
+        p1.AddText("~ ~ ~", 11, new PdfPoint(270, 645), bodyFont);
+        p1.AddText("Horas mas tarde regreso a la ciudad iluminada.", 11, new PdfPoint(72, 610), bodyFont);
+
+        string pdfPath = Path.Combine(_tempDir, "(Autor Detectado) - Novela Corta.pdf");
+        File.WriteAllBytes(pdfPath, builder.Build());
+
+        var converter = new PdfToEpubConverterService();
+        var res = await converter.ConvertAsync(new PdfConversionOptions
+        {
+            SourcePdfPath = pdfPath,
+            OutputDirectory = Path.Combine(_tempDir, "scene_out"),
+            AuthorOverride = "",
+            HasExplicitAuthorOverride = true,
+            Language = "es"
+        });
+
+        Assert.Null(res.Author);
+        Assert.Equal("Novela Corta", res.Title);
+        Assert.Equal(1, res.ChapterCount);
+
+        using var engine = new EpubReaderEngine();
+        Assert.True(await engine.LoadAsync(res.OutputEpubPath));
+        string html = await engine.RenderChapterHtmlAsync(engine.Spine[0].Id, EpubTheme.Dark, 18, "Georgia", 1.6, 40);
+
+        Assert.Contains("<hr class=\"scene-break\" />", html);
+        Assert.DoesNotContain("* * *", html);
+        Assert.DoesNotContain("~ ~ ~", html);
+        // Dos separadores consecutivos se colapsan en uno solo
+        int firstHr = html.IndexOf("scene-break", StringComparison.Ordinal);
+        int secondHr = html.IndexOf("scene-break", firstHr + 1, StringComparison.Ordinal);
+        Assert.Equal(-1, secondHr);
+    }
+
     private sealed class FakePdfRenderer : IPdfRendererService
     {
         public Task<int> GetPageCountAsync(string filePath, CancellationToken cancellationToken = default)

@@ -271,6 +271,15 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button x:Name="BatchConvertPdfBtn" Click="OnBatchConvertPdfClicked"
+                                Visibility="{x:Bind ViewModel.HasPdfBooks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                ToolTipService.ToolTip="Convertir varios libros PDF a EPUB (100% offline)"
+                                Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" Padding="10,6" CornerRadius="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE82D;" FontSize="13" Foreground="#0078d4" />
+                                <TextBlock x:Name="BatchConvertPdfBtnText" Text="Convertir PDFs" Foreground="{ThemeResource AppTextPrimaryBrush}" FontSize="12" />
+                            </StackPanel>
+                        </Button>
                         <Button Click="OnImportBookClicked" ToolTipService.ToolTip="Importar libro (.epub, .pdf)"
                                 Background="{ThemeResource AppSubtleBackgroundBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" Padding="10,6" CornerRadius="6">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -293,6 +302,8 @@
                               common:MouseDragScrollHelper.EnableMouseDrag="True">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Button x:Name="BookFilterTodos" Content="Todos" Background="#0078d4" Foreground="White" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Todos" />
+                        <Button x:Name="BookFilterEpub" Content="EPUB" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="EPUB" />
+                        <Button x:Name="BookFilterPdf" Content="PDF" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="PDF" />
                         <Button x:Name="BookFilterEnCurso" Content="En curso" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="En curso" />
                         <Button x:Name="BookFilterFavoritos" Content="Favoritos" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Favoritos" />
                         <Button x:Name="BookFilterTerminados" Content="Terminados" Background="{ThemeResource AppSubtleBackgroundBrush}" Foreground="{ThemeResource AppTextSecondaryBrush}" BorderBrush="{ThemeResource AppCardBorderBrush}" CornerRadius="16" Height="32" Padding="14,0" FontSize="13" VerticalAlignment="Center" Click="OnFilterClicked" Tag="Terminados" />
